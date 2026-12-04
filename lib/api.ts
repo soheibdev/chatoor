@@ -39,6 +39,21 @@ export async function login(email: string, password: string) {
   return data;
 }
 
+export async function fetchGoogleNonce() {
+  const { data } = await api.get<ApiEnvelope<{ nonce: string }>>("/auth/google/nonce");
+  return data.data.nonce;
+}
+
+export async function loginWithGoogle(idToken: string) {
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google", { idToken });
+  return data;
+}
+
+export async function linkGoogleAccount(idToken: string, password: string) {
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google/link", { idToken, password });
+  return data;
+}
+
 export async function fetchMe() {
   const { data } = await api.get<ApiEnvelope<MeUser>>("/auth/me");
   return data.data;

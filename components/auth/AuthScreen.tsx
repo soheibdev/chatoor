@@ -8,6 +8,7 @@ import { useAuth } from "@/app/AuthContext";
 import { handleApiError } from "@/lib/api";
 import useIsDesktop from "@/lib/useIsDesktop";
 import AuthFields, { PlayerPreview } from "./AuthFields";
+import { GoogleSignInButton } from "./GoogleSignInButton";
 import { PERKS_IN, PERKS_UP, useAuthForm } from "./useAuthForm";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
@@ -22,10 +23,13 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   const desk = useIsDesktop();
   const router = useRouter();
   const params = useSearchParams();
-  const { user, login, register } = useAuth();
+  const { user, login, loginWithGoogle, linkGoogleAccount, register } = useAuth();
   const form = useAuthForm(mode);
   const errRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState(false);
+  const [pendingGoogleToken, setPendingGoogleToken] = useState<string | null>(null);
+  const [linkPassword, setLinkPassword] = useState("");
+  const [linkingBusy, setLinkingBusy] = useState(false);
 
   const callbackUrl = params.get("callbackUrl") || "/challenges";
   const gate = !reg && GATE_NAMES[callbackUrl] ? GATE_NAMES[callbackUrl] : null;
@@ -75,7 +79,54 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   }
 
   const perks = (reg ? PERKS_UP : PERKS_IN).map(([icon, t, k]) => ({ icon, t, bg: `var(--${k}s)`, fg: `var(--${k}t)` }));
-  const busy = form.busy;
+  const busy = form.busy || linkingBusy;
+
+  async function handleGoogleCredential(idToken: string) {
+    form.setErr(null);
+    try {
+      await loginWithGoogle(idToken);
+    } catch (err) {
+      const axiosErr = err as { response?: { status?: number; data?: { code?: string; message?: string } } };
+      if (axiosErr?.response?.status === 409 && axiosErr?.response?.data?.code === "ACCOUNT_LINK_REQUIRED") {
+        setPendingGoogleToken(idToken);
+        setLinkPassword("");
+        form.setErr(null);
+        return;
+      }
+      const mapped = handleApiError(err);
+      const serverMsg = axiosErr?.response?.data?.message;
+      form.setErr({ t: "Google sign-in failed.", m: serverMsg || mapped.m });
+      form.bump();
+      setTimeout(() => errRef.current?.focus(), 30);
+    }
+  }
+
+  async function handleLinkSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingGoogleToken || linkingBusy) return;
+    if (!linkPassword) {
+      form.setErr({ t: "Password required.", m: "Enter your account password to link Google Sign-In." });
+      return;
+    }
+    setLinkingBusy(true);
+    form.setErr(null);
+    try {
+      await linkGoogleAccount(pendingGoogleToken, linkPassword);
+      setPendingGoogleToken(null);
+      setLinkPassword("");
+    } catch (err) {
+      const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
+      const mapped = handleApiError(err);
+      form.setErr({
+        t: axiosErr?.response?.status === 401 ? "Incorrect password." : "Account linking failed.",
+        m: axiosErr?.response?.data?.message || mapped.m,
+      });
+      form.bump();
+      setTimeout(() => errRef.current?.focus(), 30);
+    } finally {
+      setLinkingBusy(false);
+    }
+  }
 
   return (
     <main
@@ -252,36 +303,136 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                 </div>
               ) : null}
 
-              <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }} noValidate>
-                <AuthFields form={form} />
-                <button
-                  type="submit"
-                  aria-busy={busy}
-                  className="ym-press"
-                  style={{
-                    marginTop: 4,
-                    height: 54,
-                    border: 0,
-                    borderRadius: 14,
-                    background: "var(--btn)",
-                    boxShadow: "0 4px 0 var(--btnd)",
-                    color: "#fff",
-                    font: "700 17px var(--fu)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 10,
-                    cursor: "pointer",
-                    opacity: busy ? 0.85 : 1,
-                    ["--base" as string]: "var(--btnd)",
-                  }}
-                >
-                  <span style={{ display: "flex", animation: busy ? "ymSpin .8s linear infinite" : "none" }}>
-                    <Icon n={busy ? "loader-circle" : reg ? "rocket" : "log-in"} s={19} />
-                  </span>
-                  {busy ? (reg ? "Creating your player…" : "Checking…") : reg ? "Start my coding journey" : "Enter the arena"}
-                </button>
-              </form>
+              {pendingGoogleToken ? (
+                <form onSubmit={handleLinkSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: 12,
+                      background: "var(--Bs)",
+                      border: "1px solid var(--B)",
+                      fontSize: 13.5,
+                      color: "var(--fg)",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <b>Link your Google account</b>
+                    <div style={{ color: "var(--fg2)", marginTop: 4 }}>
+                      An account with this email already exists. Enter your current password to confirm ownership and link Google Sign-In.
+                    </div>
+                  </div>
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, fontWeight: 600 }}>
+                    Account password
+                    <input
+                      type="password"
+                      value={linkPassword}
+                      onChange={(e) => setLinkPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      disabled={linkingBusy}
+                      style={{
+                        height: 46,
+                        padding: "0 14px",
+                        borderRadius: 12,
+                        border: "1px solid var(--ln2)",
+                        background: "var(--bg)",
+                        color: "var(--fg)",
+                        fontSize: 15,
+                      }}
+                    />
+                  </label>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <button
+                      type="submit"
+                      disabled={linkingBusy}
+                      className="ym-press"
+                      style={{
+                        flex: 1,
+                        height: 46,
+                        border: 0,
+                        borderRadius: 12,
+                        background: "var(--btn)",
+                        boxShadow: "0 3px 0 var(--btnd)",
+                        color: "#fff",
+                        font: "700 15px var(--fu)",
+                        cursor: "pointer",
+                        opacity: linkingBusy ? 0.8 : 1,
+                      }}
+                    >
+                      {linkingBusy ? "Linking…" : "Confirm & link Google"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={linkingBusy}
+                      onClick={() => {
+                        setPendingGoogleToken(null);
+                        setLinkPassword("");
+                        form.setErr(null);
+                      }}
+                      style={{
+                        height: 46,
+                        padding: "0 16px",
+                        borderRadius: 12,
+                        border: "1px solid var(--ln2)",
+                        background: "transparent",
+                        color: "var(--fg2)",
+                        font: "600 14px var(--fu)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <GoogleSignInButton
+                    onCredential={handleGoogleCredential}
+                    onError={(m) => {
+                      form.setErr({ t: "Google sign-in unavailable.", m });
+                      form.bump();
+                    }}
+                    disabled={busy}
+                  />
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12.5, color: "var(--fg3)" }}>
+                    <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />
+                    or continue with email
+                    <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />
+                  </div>
+
+                  <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }} noValidate>
+                    <AuthFields form={form} />
+                    <button
+                      type="submit"
+                      aria-busy={busy}
+                      className="ym-press"
+                      style={{
+                        marginTop: 4,
+                        height: 54,
+                        border: 0,
+                        borderRadius: 14,
+                        background: "var(--btn)",
+                        boxShadow: "0 4px 0 var(--btnd)",
+                        color: "#fff",
+                        font: "700 17px var(--fu)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 10,
+                        cursor: "pointer",
+                        opacity: busy ? 0.85 : 1,
+                        ["--base" as string]: "var(--btnd)",
+                      }}
+                    >
+                      <span style={{ display: "flex", animation: busy ? "ymSpin .8s linear infinite" : "none" }}>
+                        <Icon n={busy ? "loader-circle" : reg ? "rocket" : "log-in"} s={19} />
+                      </span>
+                      {busy ? (reg ? "Creating your player…" : "Checking…") : reg ? "Start my coding journey" : "Enter the arena"}
+                    </button>
+                  </form>
+                </>
+              )}
 
               <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, color: "var(--fg3)" }}>
                 <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />

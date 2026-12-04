@@ -15,6 +15,8 @@ interface AuthValue {
   offline: boolean;
   fetchUser: () => Promise<MeUser | null>;
   login: (email: string, password: string) => Promise<MeUser>;
+  loginWithGoogle: (idToken: string) => Promise<MeUser>;
+  linkGoogleAccount: (idToken: string, password: string) => Promise<MeUser>;
   register: (body: { full_name: string; nick_name: string; email: string; password: string }) => Promise<MeUser>;
   logout: () => Promise<void>;
   setUser: (u: MeUser | null) => void;
@@ -122,6 +124,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    await API.loginWithGoogle(idToken);
+    const u = await API.fetchMe();
+    setUser(u);
+    setOffline(false);
+    return u;
+  }, []);
+
+  const linkGoogleAccount = useCallback(async (idToken: string, password: string) => {
+    await API.linkGoogleAccount(idToken, password);
+    const u = await API.fetchMe();
+    setUser(u);
+    setOffline(false);
+    return u;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await API.logoutRequest();
@@ -133,8 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, loading, offline, fetchUser, login, register, logout, setUser }),
-    [user, loading, offline, fetchUser, login, register, logout],
+    () => ({ user, loading, offline, fetchUser, login, loginWithGoogle, linkGoogleAccount, register, logout, setUser }),
+    [user, loading, offline, fetchUser, login, loginWithGoogle, linkGoogleAccount, register, logout],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
