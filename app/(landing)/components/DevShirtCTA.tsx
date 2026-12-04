@@ -142,7 +142,7 @@ export default function DevShirtCTA({
 
       {/* --------------------------- mascot · mobile --------------------------- */}
       <div aria-hidden="true" className="relative mt-2 h-72 w-full min-[760px]:hidden">
-        <Image src="/mascot/mascot-idle.webp" alt="" fill sizes="100vw" loading="eager" className="object-cover object-top" />
+        <Image src="/mascot/mascot-idle.webp" alt="" fill sizes="(max-width: 759px) 92vw, 540px" className="object-cover object-top" />
       </div>
     </div>
   );

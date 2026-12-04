@@ -7,7 +7,7 @@
  * lib/useData.ts fall back to the design's sample content so every screen renders.
  */
 import axios from "axios";
-import type { Challenge, Player } from "./game";
+import type { Category, Challenge, ChallengeResource, Player, SubmissionType } from "./game";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "https://apidevchallenge.gdgbatna.com/";
 
@@ -79,13 +79,37 @@ export async function updateParticipantPoints(userID: string, points: number) {
   return data;
 }
 
+/* ---------------- categories ---------------- */
+
+export async function fetchCategories(all = false) {
+  const { data } = await api.get<ApiEnvelope<Category[]>>("/categories", {
+    params: all ? { all: "true" } : undefined,
+  });
+  return data.data;
+}
+
+export async function createCategory(body: Omit<Category, "id" | "challengeCount">) {
+  const { data } = await api.post<ApiEnvelope<Category>>("/categories", body);
+  return data;
+}
+
+export async function updateCategory(id: string, body: Partial<Omit<Category, "id" | "slug" | "challengeCount">>) {
+  const { data } = await api.put<ApiEnvelope<Category>>(`/categories/${id}`, body);
+  return data;
+}
+
+export async function deleteCategory(id: string) {
+  const { data } = await api.delete<ApiEnvelope<{ deleted: boolean; deactivated: boolean }>>(`/categories/${id}`);
+  return data;
+}
+
 /* ---------------- challenges ---------------- */
 
 export interface ChallengeParams {
   type?: string;
   difficulty?: string;
   search?: string;
-  status?: "all" | "active" | "inactive";
+  status?: "all" | "active" | "inactive" | "archived";
   page?: number;
   limit?: number;
 }
@@ -95,13 +119,27 @@ export interface CreateChallengeInput {
   subTitle?: string;
   subtitle?: string;
   description?: string;
+  fullDescription?: string;
   link?: string;
   type: string;
+  categoryId?: string;
   difficulty: string;
   points: number;
+  estimatedTime?: string;
+  learningObjectives?: string[];
+  prerequisites?: string[];
+  instructions?: string;
+  expectedDeliverables?: string[];
+  submissionType?: SubmissionType;
+  resources?: ChallengeResource[];
+  evaluationCriteria?: string[];
+  categorySpecificData?: Record<string, any>;
+  deadline?: string;
+  hints?: { cost?: number; content: string; isOpen?: boolean }[];
   flag?: string;
   flagHash?: string;
   isActive?: boolean;
+  isArchived?: boolean;
 }
 
 export interface EditChallengeInput {
@@ -109,13 +147,27 @@ export interface EditChallengeInput {
   subTitle?: string;
   subtitle?: string;
   description?: string;
+  fullDescription?: string;
   link?: string;
   type?: string;
+  categoryId?: string;
   difficulty?: string;
   points?: number;
+  estimatedTime?: string;
+  learningObjectives?: string[];
+  prerequisites?: string[];
+  instructions?: string;
+  expectedDeliverables?: string[];
+  submissionType?: SubmissionType;
+  resources?: ChallengeResource[];
+  evaluationCriteria?: string[];
+  categorySpecificData?: Record<string, any>;
+  deadline?: string | null;
+  hints?: { cost?: number; content: string; isOpen?: boolean }[];
   flag?: string;
   flagHash?: string;
   isActive?: boolean;
+  isArchived?: boolean;
 }
 
 export async function fetchChallenges(params: ChallengeParams = {}) {
@@ -138,13 +190,31 @@ export async function updateChallenge(id: string, body: EditChallengeInput) {
   return data;
 }
 
+export async function archiveChallenge(id: string) {
+  const { data } = await api.put<ApiEnvelope<Challenge>>(`/challenges/${id}/archive`, {});
+  return data;
+}
+
+export async function unarchiveChallenge(id: string) {
+  const { data } = await api.put<ApiEnvelope<Challenge>>(`/challenges/${id}/unarchive`, {});
+  return data;
+}
+
 export async function deleteChallenge(id: string) {
   const { data } = await api.delete<ApiEnvelope<{ deleted: boolean; deactivated?: boolean; message?: string }>>(`/challenges/${id}`);
   return data;
 }
 
-/** CTF sends { challengeID, flag }. PS and AI send { challengeID, link }. */
-export async function postSubmission(body: { challengeID: string; link?: string; flag?: string }) {
+/** CTF sends { challengeID, flag }. UI/UX sends { challengeID, link, submissionType: 'figma_url', explanation, portfolioLink, notes }. */
+export async function postSubmission(body: {
+  challengeID: string;
+  link?: string;
+  flag?: string;
+  submissionType?: string;
+  explanation?: string;
+  portfolioLink?: string;
+  notes?: string;
+}) {
   const { data } = await api.post<ApiEnvelope<unknown>>("/submissions", body);
   return data;
 }
@@ -158,6 +228,10 @@ export interface AdminSubmission {
   points?: number;
   link?: string | null;
   flag?: string | null;
+  submissionType?: string | null;
+  explanation?: string | null;
+  portfolioLink?: string | null;
+  notes?: string | null;
   created_at?: string;
   user?: { id: string; nick_name?: string; email?: string; full_name?: string };
   challenge?: Challenge;
@@ -183,6 +257,110 @@ export async function updateSubmission(body: {
 export async function fetchLeaderBoard() {
   const { data } = await api.get<ApiEnvelope<Player[]>>("/leader-board");
   return data.data;
+}
+
+/* ---------------- global resources ---------------- */
+
+export interface GlobalResource {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  url: string;
+  resourceType: string;
+  category: string;
+  topic?: string | null;
+  difficulty: string;
+  language: string;
+  hours?: string | null;
+  rating?: string | null;
+  free: boolean;
+  thumbnailUrl?: string | null;
+  tags: string[];
+  author?: string | null;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchGlobalResources(params: {
+  search?: string;
+  category?: string;
+  resourceType?: string;
+  difficulty?: string;
+  language?: string;
+  page?: number;
+  limit?: number;
+} = {}) {
+  const { data } = await api.get<ApiEnvelope<GlobalResource[]>>("/global-resources", { params });
+  return data;
+}
+
+export async function fetchAllGlobalResourcesAdmin() {
+  const { data } = await api.get<ApiEnvelope<GlobalResource[]>>("/global-resources/admin/all", {
+    params: { limit: 100 },
+  });
+  return data.data;
+}
+
+export async function createGlobalResource(body: Partial<GlobalResource>) {
+  const { data } = await api.post<ApiEnvelope<GlobalResource>>("/global-resources", body);
+  return data;
+}
+
+export async function updateGlobalResource(id: string, body: Partial<GlobalResource>) {
+  const { data } = await api.put<ApiEnvelope<GlobalResource>>(`/global-resources/${id}`, body);
+  return data;
+}
+
+export async function publishGlobalResource(id: string, isPublished: boolean) {
+  const { data } = await api.put<ApiEnvelope<GlobalResource>>(`/global-resources/${id}/publish`, { isPublished });
+  return data;
+}
+
+export async function deleteGlobalResource(id: string) {
+  const { data } = await api.delete<ApiEnvelope<{ deleted: boolean }>>(`/global-resources/${id}`);
+  return data;
+}
+
+/* ---------------- manager role & audit logs ---------------- */
+
+export interface AuditLogEntry {
+  id: string;
+  actorId?: string | null;
+  actorUsername: string;
+  actorRole: string;
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  description: string;
+  previousValues?: Record<string, any> | null;
+  newValues?: Record<string, any> | null;
+  metadata?: Record<string, any> | null;
+  ipAddress?: string | null;
+  createdAt: string;
+}
+
+export async function fetchAuditLogs(params: {
+  page?: number;
+  limit?: number;
+  username?: string;
+  action?: string;
+  entityType?: string;
+  actorRole?: string;
+  from?: string;
+  to?: string;
+} = {}) {
+  const { data } = await api.get<ApiEnvelope<AuditLogEntry[]>>("/audit-logs", { params });
+  return data;
+}
+
+export async function changeUserRole(userID: string, role: string) {
+  const { data } = await api.put<ApiEnvelope<{ id: string; nick_name: string; role: string }>>("/participants/role", {
+    userID,
+    role,
+  });
+  return data;
 }
 
 /* ---------------- errors ---------------- */

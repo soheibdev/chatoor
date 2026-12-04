@@ -1,5 +1,5 @@
-export type ResCat = "web-dev" | "cybersecurity" | "ai-ml" | "problem-solving" | "devops";
-export type ResType = "course" | "tutorial" | "documentation" | "project" | "book" | "video";
+export type ResCat = "web-dev" | "cybersecurity" | "ai-ml" | "problem-solving" | "devops" | "ui-ux" | "linux" | "other";
+export type ResType = "course" | "tutorial" | "documentation" | "project" | "book" | "video" | "article" | "github" | "tool" | "other";
 export type ResLevel = "beginner" | "intermediate" | "advanced";
 
 export interface Resource {
@@ -92,22 +92,29 @@ export const resources: Resource[] = [
 ];
 
 /** [English label, icon, track colour key or null, Arabic label] */
-export const CAT: Record<ResCat, [string, string, "B" | "R" | "G" | null, string]> = {
+export const CAT: Record<string, [string, string, "B" | "R" | "G" | "Y" | null, string]> = {
   "web-dev": ["Web Development", "globe", null, "تطوير الويب"],
   cybersecurity: ["Cybersecurity", "shield", "R", "الأمن السيبراني"],
   "ai-ml": ["AI & Machine Learning", "brain", "G", "الذكاء الاصطناعي"],
   "problem-solving": ["Problem Solving", "code-xml", "B", "حل المشكلات"],
   devops: ["DevOps", "server", null, "ديف أوبس"],
+  "ui-ux": ["UI/UX Design", "mouse-pointer-2", "B", "تصميم الواجهات"],
+  linux: ["Linux", "terminal", "Y", "لينكس"],
+  other: ["Other", "book-open", null, "أخرى"],
 };
 
 /** [icon, English label, Arabic label] */
-export const TYPE: Record<ResType, [string, string, string]> = {
+export const TYPE: Record<string, [string, string, string]> = {
   course: ["graduation-cap", "COURSE", "دورة"],
   tutorial: ["file-code-2", "TUTORIAL", "درس"],
   documentation: ["file-text", "DOCS", "توثيق"],
   project: ["hammer", "PROJECT", "مشروع"],
   book: ["book-marked", "BOOK", "كتاب"],
   video: ["video", "VIDEO", "فيديو"],
+  article: ["file-text", "ARTICLE", "مقال"],
+  github: ["github", "GITHUB", "جيت هب"],
+  tool: ["hammer", "TOOL", "أداة"],
+  other: ["book-open", "OTHER", "أخرى"],
 };
 
 export const LV: Record<ResLevel, [string, string]> = {

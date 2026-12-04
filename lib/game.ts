@@ -1,20 +1,46 @@
 /**
- * CHATOOOR — frontend-only game layer.
- * Direct port of the design's `ym-game.js`. Everything here is DERIVED from existing
- * API data (leader-board points, challenge points/difficulty/type,
- * challenge.submissions[].status). No new API fields are invented.
+ * CHATOOOR — frontend game layer.
+ * Preserves the original design system and derived helpers while supporting
+ * 5 dynamic categories (ps, ctf, ai, dev, uiux) and configurable submission types.
  */
 
-export type TrackKey = "ps" | "ctf" | "ai";
+export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | string;
 export type DiffKey = "easy" | "medium" | "hard";
 export type SubStatus = "pending" | "accepted" | "rejected";
 export type QuestState = "new" | "pending" | "accepted" | "rejected" | "unknown";
+export type SubmissionType = "flag" | "github_url" | "figma_url" | "colab_url" | "url" | "code";
+
+export interface Category {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+  description: string;
+  icon: string;
+  colorKey: "B" | "R" | "Y" | "G";
+  defaultSubmissionType: SubmissionType;
+  isActive: boolean;
+  order: number;
+  challengeCount?: number;
+}
+
+export interface ChallengeResource {
+  title: string;
+  url: string;
+  type?: string;
+  description?: string;
+  isManualUpload?: boolean;
+}
 
 export interface Submission {
   status: SubStatus;
   points?: number;
   link?: string;
   flag?: string;
+  submissionType?: string;
+  explanation?: string;
+  portfolioLink?: string;
+  notes?: string;
   created_at?: string;
   id?: string;
 }
@@ -22,15 +48,29 @@ export interface Submission {
 export interface Challenge {
   id: string;
   type: TrackKey;
+  categoryId?: string;
   difficulty: DiffKey;
   points: number;
   title: string;
   subtitle?: string;
+  subTitle?: string;
   description?: string;
+  fullDescription?: string;
   link?: string;
-  hints?: { cost: number; text?: string }[];
+  estimatedTime?: string;
+  learningObjectives?: string[];
+  prerequisites?: string[];
+  instructions?: string;
+  expectedDeliverables?: string[];
+  submissionType?: SubmissionType;
+  resources?: ChallengeResource[];
+  evaluationCriteria?: string[];
+  categorySpecificData?: Record<string, any>;
+  deadline?: string | null;
+  hints?: { cost: number; text?: string; content?: string; isOpen?: boolean }[];
   submissions?: Submission[] | null;
   isActive?: boolean;
+  isArchived?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -80,13 +120,29 @@ export function tierFor(p: number): TierInfo {
 }
 
 export const TRACK: Record<
-  TrackKey,
-  { label: string; short: string; icon: string; k: "B" | "R" | "G"; field: "link" | "flag" }
+  string,
+  { label: string; short: string; icon: string; k: "B" | "R" | "Y" | "G"; field: "link" | "flag" }
 > = {
   ps: { label: "Problem Solving", short: "PS", icon: "code-xml", k: "B", field: "link" },
   ctf: { label: "Cybersecurity", short: "CTF", icon: "shield", k: "R", field: "flag" },
   ai: { label: "AI / ML", short: "AI", icon: "brain", k: "G", field: "link" },
+  dev: { label: "Development", short: "DEV", icon: "globe", k: "Y", field: "link" },
+  uiux: { label: "UI/UX Design", short: "UI/UX", icon: "mouse-pointer-2", k: "B", field: "link" },
 };
+
+export function trackInfo(type: string, categories?: Category[]) {
+  const cat = categories?.find((c) => c.slug === type);
+  if (cat) {
+    return {
+      label: cat.name,
+      short: cat.shortName,
+      icon: cat.icon || "code-xml",
+      k: (cat.colorKey || "B") as "B" | "R" | "Y" | "G",
+      field: (cat.defaultSubmissionType === "flag" ? "flag" : "link") as "link" | "flag",
+    };
+  }
+  return TRACK[type] || { label: type.toUpperCase(), short: type.toUpperCase(), icon: "code-xml", k: "B", field: "link" as const };
+}
 
 export const DIFF: Record<DiffKey, { label: string; n: number }> = {
   easy: { label: "Easy", n: 1 },
@@ -94,7 +150,7 @@ export const DIFF: Record<DiffKey, { label: string; n: number }> = {
   hard: { label: "Hard", n: 3 },
 };
 
-/** accepted > pending > rejected > new. 'unknown' when submissions isn't returned (e.g. CTF). */
+/** accepted > pending > rejected > new. 'unknown' when submissions isn't returned. */
 export function stateOf(subs: Submission[] | null | undefined): QuestState {
   if (!Array.isArray(subs)) return "unknown";
   if (!subs.length) return "new";
@@ -181,17 +237,23 @@ export function streakOf(challenges: Challenge[]): number {
 }
 
 /** Track submit fills, as specified in the design system. */
-export const TRACK_FILL: Record<TrackKey, [string, string]> = {
+export const TRACK_FILL: Record<string, [string, string]> = {
   ps: ["#1A73E8", "#174EA6"],
   ctf: ["#D93025", "#A50E0E"],
   ai: ["#188038", "#0D652D"],
+  dev: ["#C48F00", "#8A5A00"],
+  uiux: ["#1A73E8", "#174EA6"],
 };
 
-/** Flag / link validation, ported verbatim from the prototype's `validate()`. */
-export function validate(type: TrackKey, raw: string): { ok: boolean; empty?: boolean; msg?: string; host?: string | null } {
+/** Flag / Figma / GitHub / Colab link validation. */
+export function validate(
+  type: TrackKey,
+  raw: string,
+  submissionType?: SubmissionType,
+): { ok: boolean; empty?: boolean; msg?: string; host?: string | null } {
   const v = raw.trim();
   if (!v) return { ok: false, empty: true };
-  if (type === "ctf") {
+  if (type === "ctf" || submissionType === "flag") {
     const ok = /^gdgbatna\{[^\s{}]+\}$/.test(v);
     return {
       ok,
@@ -208,11 +270,33 @@ export function validate(type: TrackKey, raw: string): { ok: boolean; empty?: bo
   try {
     u = new URL(v);
   } catch {
-    return { ok: false, msg: "Paste a full URL starting with https://" };
+    return {
+      ok: false,
+      msg:
+        type === "uiux" || submissionType === "figma_url"
+          ? "Paste a full Figma URL starting with https://www.figma.com/design/..."
+          : "Paste a full URL starting with https://",
+    };
   }
   const host = u.hostname.replace(/^www\./, "");
+  if (type === "uiux" || submissionType === "figma_url") {
+    const isFigma = /^https:\/\/(www\.)?figma\.com\/(design|file|proto|board|slides)\/[A-Za-z0-9]+/i.test(v);
+    return {
+      ok: isFigma,
+      host: isFigma ? "Figma design" : null,
+      msg: isFigma
+        ? "Valid Figma link. Ensure view access is set to Anyone with the link."
+        : "Please enter a valid Figma URL (e.g. https://www.figma.com/design/...).",
+    };
+  }
   const label =
-    host === "github.com" ? "GitHub repo" : host === "colab.research.google.com" ? "Colab notebook" : null;
+    host === "github.com"
+      ? "GitHub repo"
+      : host === "colab.research.google.com"
+        ? "Colab notebook"
+        : host === "figma.com"
+          ? "Figma design"
+          : null;
   return {
     ok: true,
     host: label,

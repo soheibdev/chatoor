@@ -40,7 +40,13 @@ function answerOf(s: AdminSubmission) {
   if (s.flag) return { text: s.flag, icon: "flag", color: "var(--Rt)", isFlag: true };
   if (s.link) {
     const colab = s.link.includes("colab.research.google.com");
-    return { text: s.link, icon: colab ? "notebook-pen" : "github", color: "var(--Bt)", isFlag: false };
+    const figma = s.link.includes("figma.com");
+    return {
+      text: s.link,
+      icon: figma ? "mouse-pointer-2" : colab ? "notebook-pen" : "github",
+      color: "var(--Bt)",
+      isFlag: false,
+    };
   }
   return { text: "—", icon: "minus", color: "var(--fg3)", isFlag: false };
 }
@@ -210,9 +216,9 @@ export default function SubmissionsView() {
               />
             </label>
             <div style={{ display: "flex", gap: 3, padding: 3, borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--ln)" }}>
-              {(["all", "ps", "ctf", "ai"] as const).map((t) => {
+              {(["all", "ps", "ctf", "ai", "dev", "uiux"] as const).map((t) => {
                 const on = track === t;
-                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : "var(--fg)";
+                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : t === "dev" ? "var(--Yt)" : t === "uiux" ? "var(--Bt)" : "var(--fg)";
                 return (
                   <button
                     key={t}
@@ -232,7 +238,7 @@ export default function SubmissionsView() {
                       cursor: "pointer",
                     }}
                   >
-                    {t === "all" ? "All" : t.toUpperCase()}
+                    {t === "all" ? "All" : t === "uiux" ? "UI/UX" : t.toUpperCase()}
                   </button>
                 );
               })}
@@ -584,6 +590,19 @@ function ReviewDrawer({
               ) : null}
             </div>
           </div>
+
+          {(s.explanation || s.portfolioLink || s.notes) && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px", borderRadius: 12, background: "var(--bg)", border: "1px solid var(--ln)", fontSize: 13 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".07em", color: "var(--fg3)" }}>DESIGN / SOLUTION NOTES</span>
+              {s.explanation && <p style={{ margin: 0, color: "var(--fg2)", lineHeight: 1.5 }}>{s.explanation}</p>}
+              {s.portfolioLink && isSafeUrl(s.portfolioLink) && (
+                <a href={s.portfolioLink} target="_blank" rel="noopener noreferrer" style={{ color: "var(--Bt)", fontFamily: "var(--fm)", fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Icon n="external-link" s={13} /> {s.portfolioLink}
+                </a>
+              )}
+              {s.notes && <div style={{ color: "var(--fg3)", fontSize: 12.5 }}>Notes: {s.notes}</div>}
+            </div>
+          )}
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 13 }}>
             <div style={{ padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ln)" }}>

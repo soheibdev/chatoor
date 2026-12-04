@@ -3,14 +3,17 @@
 import { useState } from "react";
 import Icon from "@/components/ui/Icon";
 import useIsDesktop from "@/lib/useIsDesktop";
-import { CAT, LV, TYPE, resources, type ResCat } from "@/app/data/resources.data";
+import { CAT, LV, TYPE } from "@/app/data/resources.data";
+import { useGlobalResources } from "@/lib/useData";
+import { isSafeUrl } from "@/lib/url";
 
-const CATS: [string, string, string, "B" | "R" | "G" | undefined][] = [
+const CATS: [string, string, string, "B" | "R" | "G" | "Y" | undefined][] = [
   ["all", "All resources", "layout-grid", undefined],
   ["web-dev", "Web Development", "globe", undefined],
   ["cybersecurity", "Cybersecurity", "shield", "R"],
   ["ai-ml", "AI & Machine Learning", "brain", "G"],
   ["problem-solving", "Problem Solving", "code-xml", "B"],
+  ["ui-ux", "UI/UX Design", "mouse-pointer-2", "B"],
   ["devops", "DevOps", "server", undefined],
 ];
 
@@ -26,17 +29,25 @@ export default function ResourcesView() {
   const [rcat, setRcat] = useState("all");
   const [rlang, setRlang] = useState("all");
 
+  const { data: dbResources, isLoading, isError, refetch } = useGlobalResources();
+  const allResources = dbResources ?? [];
+
   const q = rq.trim().toLowerCase();
-  const base = resources.filter(
-    (r) => (!q || (r.title + " " + r.desc).toLowerCase().includes(q)) && (rlang === "all" || r.lang === rlang),
+  const base = allResources.filter(
+    (r) =>
+      (!q ||
+        (r.title + " " + r.description + " " + (r.tags || []).join(" "))
+          .toLowerCase()
+          .includes(q)) &&
+      (rlang === "all" || r.language === rlang),
   );
-  const list = base.filter((r) => rcat === "all" || r.cat === rcat);
+  const list = base.filter((r) => rcat === "all" || r.category === rcat);
 
   const rStats = [
-    { v: resources.length, k: "resources" },
-    { v: resources.filter((r) => r.free).length, k: "free" },
-    { v: resources.filter((r) => r.lang === "ar").length, k: "in Arabic" },
-    { v: 5, k: "categories" },
+    { v: allResources.length, k: "resources" },
+    { v: allResources.filter((r) => r.free).length, k: "free" },
+    { v: allResources.filter((r) => r.language === "ar").length, k: "in Arabic" },
+    { v: new Set(allResources.map((r) => r.category)).size || 5, k: "categories" },
   ];
 
   const pad = desk ? "32px 28px 120px" : "20px 16px 160px";
@@ -155,7 +166,7 @@ export default function ResourcesView() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {CATS.map(([id, label, icon, k]) => {
             const on = rcat === id;
-            const n = base.filter((r) => id === "all" || r.cat === id).length;
+            const n = base.filter((r) => id === "all" || r.category === id).length;
             return (
               <button
                 key={id}
@@ -185,17 +196,32 @@ export default function ResourcesView() {
         </div>
       </div>
 
-      {list.length > 0 ? (
+      {isLoading ? (
+        <div style={{ display: "grid", gridTemplateColumns: desk ? "repeat(auto-fill,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 18 }}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="ym-skel" style={{ height: 260, borderRadius: 20 }} />
+          ))}
+        </div>
+      ) : isError ? (
+        <div style={{ padding: "48px 24px", borderRadius: 22, border: "1px dashed var(--ln2)", background: "var(--s1)", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10 }}>
+          <Icon n="wifi-off" s={28} style={{ color: "var(--Rt)" }} />
+          <b style={{ fontSize: 18 }}>Could not load learning resources</b>
+          <button onClick={() => void refetch()} style={{ marginTop: 6, height: 42, padding: "0 16px", borderRadius: 12, border: "1px solid var(--ln2)", background: "var(--s2)", color: "var(--fg)", font: "700 14px var(--fu)", cursor: "pointer" }}>
+            Retry
+          </button>
+        </div>
+      ) : list.length > 0 ? (
         <div style={{ display: "grid", gridTemplateColumns: desk ? "repeat(auto-fill,minmax(320px,1fr))" : "minmax(0,1fr)", gap: 18 }}>
           {list.map((r) => {
-            const ar = r.lang === "ar";
-            const [cl, , k, cla] = CAT[r.cat as ResCat];
-            const [icon, tl, ta] = TYPE[r.type];
+            const ar = r.language === "ar";
+            const [cl, , k, cla] = CAT[r.category] || CAT.other;
+            const [icon, tl, ta] = TYPE[r.resourceType] || TYPE.other;
+            const lvPair = LV[r.difficulty as keyof typeof LV] || LV.beginner;
             const cs = k ? `var(--${k}s)` : "var(--s2)";
             const ct = k ? `var(--${k}t)` : "var(--fg)";
             return (
               <article
-                key={r.title}
+                key={r.id}
                 dir={ar ? "rtl" : "ltr"}
                 lang={ar ? "ar" : "en"}
                 className="ym-res"
@@ -234,7 +260,7 @@ export default function ResourcesView() {
                         alignItems: "center",
                       }}
                     >
-                      {LV[r.lvl][ar ? 1 : 0]}
+                      {lvPair[ar ? 1 : 0]}
                     </span>
                     {ar ? (
                       <span
@@ -258,10 +284,10 @@ export default function ResourcesView() {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: ar ? 19 : 18, fontWeight: 700, lineHeight: ar ? 1.6 : 1.35 }}>{r.title}</h3>
-                  <p style={{ margin: "8px 0 0", fontSize: ar ? 15 : 14, lineHeight: ar ? 1.6 : 1.55, color: "var(--fg2)" }}>{r.desc}</p>
+                  <p style={{ margin: "8px 0 0", fontSize: ar ? 15 : 14, lineHeight: ar ? 1.6 : 1.55, color: "var(--fg2)" }}>{r.description}</p>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {r.tags.map((t) => (
+                  {(r.tags || []).map((t) => (
                     <span
                       key={t}
                       style={{
@@ -294,11 +320,11 @@ export default function ResourcesView() {
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
                     <Icon n="clock-3" s={14} />
-                    {r.hours}
+                    {r.hours || "—"}
                   </span>
                   <span style={{ display: "flex", alignItems: "center", gap: 5, fontFamily: "var(--fu)" }}>
                     <Icon n="star" s={14} f style={{ color: "var(--Yt)" }} />
-                    <bdi>{r.rating}</bdi>
+                    <bdi>{r.rating || "4.8"}</bdi>
                   </span>
                   <span
                     style={{
@@ -315,27 +341,29 @@ export default function ResourcesView() {
                   >
                     {r.free ? (ar ? "مجاني" : "FREE") : ar ? "مدفوع" : "PREMIUM"}
                   </span>
-                  <a
-                    href={r.url}
-                    target="_blank"
-                    rel="noopener"
-                    style={{
-                      marginInlineStart: "auto",
-                      height: 38,
-                      padding: "0 12px",
-                      borderRadius: 10,
-                      background: "var(--s2)",
-                      border: "1px solid var(--ln2)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 7,
-                      fontWeight: 700,
-                      color: "var(--fg)",
-                    }}
-                  >
-                    {ar ? "زيارة" : "Visit"}
-                    <Icon n="external-link" s={14} className="rtl:-scale-x-100" />
-                  </a>
+                  {isSafeUrl(r.url) ? (
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        marginInlineStart: "auto",
+                        height: 38,
+                        padding: "0 12px",
+                        borderRadius: 10,
+                        background: "var(--s2)",
+                        border: "1px solid var(--ln2)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 7,
+                        fontWeight: 700,
+                        color: "var(--fg)",
+                      }}
+                    >
+                      {ar ? "زيارة" : "Visit"}
+                      <Icon n="external-link" s={14} className="rtl:-scale-x-100" />
+                    </a>
+                  ) : null}
                 </div>
               </article>
             );

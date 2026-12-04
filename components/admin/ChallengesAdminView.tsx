@@ -32,6 +32,8 @@ const TRACK_OPTIONS: { key: TrackKey; label: string; icon: string }[] = [
   { key: "ps", label: "Problem Solving", icon: "code-xml" },
   { key: "ctf", label: "Cybersecurity (CTF)", icon: "shield" },
   { key: "ai", label: "AI / ML", icon: "brain" },
+  { key: "dev", label: "Development", icon: "globe" },
+  { key: "uiux", label: "UI/UX Design", icon: "mouse-pointer-2" },
 ];
 
 const DIFF_OPTIONS: { key: DiffKey; label: string; pips: number; color: string }[] = [
@@ -814,7 +816,13 @@ function ChallengeFormModal({
   const [title, setTitle] = useState(initialData?.title || "");
   const [subtitle, setSubtitle] = useState(initialData?.subtitle || "");
   const [description, setDescription] = useState(initialData?.description || "");
+  const [instructions, setInstructions] = useState(initialData?.instructions || "");
+  const [estimatedTime, setEstimatedTime] = useState(initialData?.estimatedTime || "");
   const [type, setType] = useState<TrackKey>(initialData?.type || "ps");
+  const [submissionType, setSubmissionType] = useState<string>(
+    initialData?.submissionType ||
+      (initialData?.type === "ctf" ? "flag" : initialData?.type === "uiux" ? "figma_url" : initialData?.type === "ai" ? "colab_url" : "github_url"),
+  );
   const normalizedDiff =
     initialData?.difficulty === ("low" as any)
       ? "easy"
@@ -825,9 +833,25 @@ function ChallengeFormModal({
   const [points, setPoints] = useState<number>(initialData?.points ?? 100);
   const [link, setLink] = useState(initialData?.link || "");
   const [flag, setFlag] = useState("");
+  const [designBrief, setDesignBrief] = useState(String(initialData?.categorySpecificData?.designBrief || ""));
+  const [screenCount, setScreenCount] = useState(String(initialData?.categorySpecificData?.screenCount || ""));
+  const [psConstraints, setPsConstraints] = useState(String(initialData?.categorySpecificData?.constraints || ""));
+  const [techStack, setTechStack] = useState(String(initialData?.categorySpecificData?.techStack || ""));
+  const [resources, setResources] = useState<{ title: string; url: string; type?: string }[]>(
+    Array.isArray(initialData?.resources) ? initialData.resources : [],
+  );
   const [isActive, setIsActive] = useState<boolean>(initialData?.isActive !== false);
+  const [isArchived, setIsArchived] = useState<boolean>(initialData?.isArchived === true);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+
+  function handleTrackChange(nextType: TrackKey) {
+    setType(nextType);
+    if (nextType === "ctf") setSubmissionType("flag");
+    else if (nextType === "uiux") setSubmissionType("figma_url");
+    else if (nextType === "ai") setSubmissionType("colab_url");
+    else setSubmissionType("github_url");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -846,47 +870,51 @@ function ChallengeFormModal({
       return;
     }
 
+    const validResources = resources.filter((r) => r.title.trim() && r.url.trim());
+    const categorySpecificData: Record<string, any> = { ...(initialData?.categorySpecificData || {}) };
+    if (type === "uiux") {
+      if (designBrief.trim()) categorySpecificData.designBrief = designBrief.trim();
+      if (screenCount.trim()) categorySpecificData.screenCount = screenCount.trim();
+    } else if (type === "ps" && psConstraints.trim()) {
+      categorySpecificData.constraints = psConstraints.trim();
+    } else if (type === "dev" && techStack.trim()) {
+      categorySpecificData.techStack = techStack.trim();
+    }
+
     setBusy(true);
     try {
+      const commonFields: any = {
+        title: title.trim(),
+        subTitle: subtitle.trim() || undefined,
+        subtitle: subtitle.trim() || undefined,
+        description: description.trim() || undefined,
+        instructions: instructions.trim() || undefined,
+        estimatedTime: estimatedTime.trim() || undefined,
+        type,
+        difficulty,
+        points: Number(points),
+        link: link.trim() || undefined,
+        submissionType: submissionType as any,
+        resources: validResources.length ? validResources : undefined,
+        categorySpecificData: Object.keys(categorySpecificData).length ? categorySpecificData : undefined,
+        isActive,
+        isArchived,
+      };
+      if (type === "ctf" && flag.trim()) {
+        commonFields.flag = flag.trim();
+      }
+
       if (mode === "create") {
-        const body: CreateChallengeInput = {
-          title: title.trim(),
-          subTitle: subtitle.trim() || undefined,
-          subtitle: subtitle.trim() || undefined,
-          description: description.trim() || undefined,
-          type,
-          difficulty,
-          points: Number(points),
-          link: link.trim() || undefined,
-          isActive,
-        };
-        if (type === "ctf" && flag.trim()) {
-          body.flag = flag.trim();
-        }
-        await createChallenge(body);
+        await createChallenge(commonFields as CreateChallengeInput);
         showToast({
           icon: "circle-check",
           bg: "var(--Gs)",
           fg: "var(--Gt)",
           title: "Challenge created",
-          msg: `"${title.trim()}" has been added to ${TRACK[type].label}.`,
+          msg: `"${title.trim()}" has been added to ${(TRACK[type] || { label: type }).label}.`,
         });
       } else if (initialData) {
-        const body: EditChallengeInput = {
-          title: title.trim(),
-          subTitle: subtitle.trim() || undefined,
-          subtitle: subtitle.trim() || undefined,
-          description: description.trim() || undefined,
-          type,
-          difficulty,
-          points: Number(points),
-          link: link.trim() || undefined,
-          isActive,
-        };
-        if (type === "ctf" && flag.trim()) {
-          body.flag = flag.trim();
-        }
-        await updateChallenge(initialData.id, body);
+        await updateChallenge(initialData.id, commonFields as EditChallengeInput);
         showToast({
           icon: "circle-check",
           bg: "var(--Gs)",
@@ -1016,7 +1044,7 @@ function ChallengeFormModal({
               </label>
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value as TrackKey)}
+                onChange={(e) => handleTrackChange(e.target.value as TrackKey)}
                 style={{
                   width: "100%",
                   height: 38,
@@ -1143,6 +1171,128 @@ function ChallengeFormModal({
             </div>
           )}
 
+          {/* Estimated Time & Submission Type */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
+                Estimated Time
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 1.5 hours"
+                value={estimatedTime}
+                onChange={(e) => setEstimatedTime(e.target.value)}
+                style={{ width: "100%", height: 38, padding: "0 12px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13.5, boxSizing: "border-box" }}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
+                Submission Format
+              </label>
+              <select
+                value={submissionType}
+                onChange={(e) => setSubmissionType(e.target.value)}
+                style={{ width: "100%", height: 38, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13.5, boxSizing: "border-box", cursor: "pointer" }}
+              >
+                <option value="github_url">GitHub Repository URL</option>
+                <option value="figma_url">Figma Design URL</option>
+                <option value="colab_url">Google Colab / Notebook URL</option>
+                <option value="flag">CTF Flag (gdgbatna&#123;...&#125;)</option>
+                <option value="url">Generic HTTP/HTTPS URL</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Category-Specific Dynamic Fields */}
+          {type === "uiux" && (
+            <div style={{ padding: 12, borderRadius: 10, background: "var(--Bs)", border: "1px solid rgba(66,133,244,0.25)", display: "flex", flexDirection: "column", gap: 10 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--Bt)" }}>UI/UX DESIGN BRIEF</span>
+              <input
+                type="text"
+                placeholder="Design brief summary (e.g. Redesign campus registration)"
+                value={designBrief}
+                onChange={(e) => setDesignBrief(e.target.value)}
+                style={{ width: "100%", height: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13, boxSizing: "border-box" }}
+              />
+              <input
+                type="text"
+                placeholder="Expected deliverables / screens (e.g. 5 mobile screens + prototype)"
+                value={screenCount}
+                onChange={(e) => setScreenCount(e.target.value)}
+                style={{ width: "100%", height: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13, boxSizing: "border-box" }}
+              />
+            </div>
+          )}
+
+          {type === "ps" && (
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
+                Constraints (Problem Solving)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. 1 <= N <= 10^5, Time limit: 1s"
+                value={psConstraints}
+                onChange={(e) => setPsConstraints(e.target.value)}
+                style={{ width: "100%", height: 38, padding: "0 12px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13.5, boxSizing: "border-box" }}
+              />
+            </div>
+          )}
+
+          {type === "dev" && (
+            <div>
+              <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
+                Recommended Tech Stack
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Next.js, NestJS, Prisma, PostgreSQL"
+                value={techStack}
+                onChange={(e) => setTechStack(e.target.value)}
+                style={{ width: "100%", height: 38, padding: "0 12px", borderRadius: 8, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 13.5, boxSizing: "border-box" }}
+              />
+            </div>
+          )}
+
+          {/* Resources Manager */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <label style={{ fontSize: 12.5, fontWeight: 600, color: "var(--fg2)" }}>External Resources ({resources.length})</label>
+              <button
+                type="button"
+                onClick={() => setResources((r) => [...r, { title: "", url: "", type: "docs" }])}
+                style={{ height: 28, padding: "0 10px", borderRadius: 6, border: "1px solid var(--ln2)", background: "var(--s2)", color: "var(--fg)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+              >
+                + Add Resource
+              </button>
+            </div>
+            {resources.map((r, idx) => (
+              <div key={idx} style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr auto", gap: 6, alignItems: "center" }}>
+                <input
+                  type="text"
+                  placeholder="Resource title"
+                  value={r.title}
+                  onChange={(e) => setResources((prev) => prev.map((item, i) => (i === idx ? { ...item, title: e.target.value } : item)))}
+                  style={{ height: 34, padding: "0 8px", borderRadius: 7, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 12.5 }}
+                />
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={r.url}
+                  onChange={(e) => setResources((prev) => prev.map((item, i) => (i === idx ? { ...item, url: e.target.value } : item)))}
+                  style={{ height: 34, padding: "0 8px", borderRadius: 7, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", fontSize: 12.5 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setResources((prev) => prev.filter((_, i) => i !== idx))}
+                  style={{ width: 32, height: 34, borderRadius: 7, border: "1px solid var(--ln2)", background: "transparent", color: "var(--Rt)", cursor: "pointer" }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+
           {/* Description */}
           <div>
             <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
@@ -1167,18 +1317,35 @@ function ChallengeFormModal({
             />
           </div>
 
-          {/* Active status checkbox */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0" }}>
-            <input
-              type="checkbox"
-              id="isActiveCheck"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              style={{ width: 17, height: 17, cursor: "pointer", accentColor: "var(--B)" }}
-            />
-            <label htmlFor="isActiveCheck" style={{ fontSize: 13.5, fontWeight: 600, color: "var(--fg)", cursor: "pointer" }}>
-              Active (Visible to participants in the Arena)
-            </label>
+          {/* Active & Archive status checkboxes */}
+          <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "8px 0", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                id="isActiveCheck"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                style={{ width: 17, height: 17, cursor: "pointer", accentColor: "var(--B)" }}
+              />
+              <label htmlFor="isActiveCheck" style={{ fontSize: 13.5, fontWeight: 600, color: "var(--fg)", cursor: "pointer" }}>
+                Active (Visible to participants)
+              </label>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                id="isArchivedCheck"
+                checked={isArchived}
+                onChange={(e) => {
+                  setIsArchived(e.target.checked);
+                  if (e.target.checked) setIsActive(false);
+                }}
+                style={{ width: 17, height: 17, cursor: "pointer", accentColor: "var(--Y)" }}
+              />
+              <label htmlFor="isArchivedCheck" style={{ fontSize: 13.5, fontWeight: 600, color: "var(--fg2)", cursor: "pointer" }}>
+                Archived
+              </label>
+            </div>
           </div>
 
           {/* Modal Actions */}

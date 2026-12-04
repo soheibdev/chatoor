@@ -1,7 +1,7 @@
 "use client";
 
 import Icon from "@/components/ui/Icon";
-import { DIFF, TRACK, stateOf, type Challenge, type QuestState } from "@/lib/game";
+import { DIFF, TRACK, stateOf, trackInfo, type Challenge, type QuestState } from "@/lib/game";
 
 /** Port of YmQuestCard.dc.html — grid and list views, 5 states. */
 export default function QuestCard({
@@ -13,7 +13,7 @@ export default function QuestCard({
   view?: "grid" | "list";
   onOpen: (c: Challenge) => void;
 }) {
-  const tr = TRACK[c.type] || TRACK.ps;
+  const tr = trackInfo(c.type);
   const k = tr.k;
   const state: QuestState = stateOf(c.submissions);
   const n = DIFF[c.difficulty]?.n ?? 1;

@@ -5,14 +5,14 @@ import Icon from "@/components/ui/Icon";
 import { T } from "@/components/ui/toast";
 import { postSubmission, handleApiError } from "@/lib/api";
 import {
-  DIFF, TRACK, TRACK_FILL, rel, stateOf, validate,
+  DIFF, TRACK_FILL, rel, stateOf, trackInfo, validate,
   type Challenge, type Submission,
 } from "@/lib/game";
 import useIsDesktop from "@/lib/useIsDesktop";
 import { shouldFallback } from "@/lib/sample";
 import { isSafeUrl } from "@/lib/url";
 
-const CHIP: Record<string, string> = { B: "#1A73E8", R: "#D93025", G: "#188038" };
+const CHIP: Record<string, string> = { B: "#1A73E8", R: "#D93025", G: "#188038", Y: "#C48F00" };
 
 /** Hint copy per track — the API exposes hint cost but no text, so this mirrors the design. */
 const HINT_TEXT: Record<string, string[]> = {
@@ -32,6 +32,9 @@ export default function SubmissionModal({
 }) {
   const desk = useIsDesktop();
   const [input, setInput] = useState("");
+  const [explanation, setExplanation] = useState("");
+  const [portfolioLink, setPortfolioLink] = useState("");
+  const [notes, setNotes] = useState("");
   const [phase, setPhase] = useState<"idle" | "loading" | "success">("idle");
   const [copied, setCopied] = useState(false);
   const [hints, setHints] = useState<Record<string, boolean>>({});
@@ -42,15 +45,18 @@ export default function SubmissionModal({
   const inputRef = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
-  const tr = TRACK[c.type];
+  const tr = trackInfo(c.type);
   const k = tr.k;
-  const ctf = c.type === "ctf";
+  const subType = c.submissionType || (c.type === "ctf" ? "flag" : c.type === "uiux" ? "figma_url" : c.type === "ai" ? "colab_url" : "github_url");
+  const ctf = c.type === "ctf" || subType === "flag";
+  const isUiUx = c.type === "uiux" || subType === "figma_url";
   const st = stateOf(c.submissions);
   const n = DIFF[c.difficulty]?.n ?? 1;
   const busy = phase === "loading";
   const touched = input.trim().length > 0;
-  const v = useMemo(() => validate(c.type, input), [c.type, input]);
-  const canSubmit = v.ok && !busy;
+  const v = useMemo(() => validate(c.type, input, subType), [c.type, input, subType]);
+  const portfolioOk = !portfolioLink.trim() || isSafeUrl(portfolioLink.trim());
+  const canSubmit = v.ok && portfolioOk && !busy;
 
   const subs: Submission[] | null = Array.isArray(c.submissions) ? [...c.submissions].reverse() : null;
 
@@ -100,7 +106,18 @@ export default function SubmissionModal({
     const value = input.trim();
     try {
       try {
-        await postSubmission(ctf ? { challengeID: c.id, flag: value } : { challengeID: c.id, link: value });
+        await postSubmission(
+          ctf
+            ? { challengeID: c.id, flag: value, submissionType: subType }
+            : {
+                challengeID: c.id,
+                link: value,
+                submissionType: subType,
+                explanation: explanation.trim() || undefined,
+                portfolioLink: portfolioLink.trim() || undefined,
+                notes: notes.trim() || undefined,
+              },
+        );
       } catch (err) {
         // Without a usable session the write cannot land; the review build still shows the
         // full success sequence so the designed states stay inspectable.
@@ -122,14 +139,16 @@ export default function SubmissionModal({
 
   const ST = ({ pending: ["In review", "clock", "Y"], accepted: ["Conquered", "trophy", "G"], rejected: ["Last attempt rejected", "circle-x", "R"] } as Record<string, [string, string, string]>)[st];
   const flames = [0, 1, 2].map((i) => ({ f: i < n, c: i < n ? `var(--${k}t)` : "var(--ln2)" }));
-  const [fill, fillDark] = TRACK_FILL[c.type];
+  const [fill, fillDark] = TRACK_FILL[c.type] || TRACK_FILL.ps;
 
   const inLn = touched ? (v.ok ? (ctf ? "var(--R)" : `var(--${k})`) : "var(--Y)") : "var(--ln2)";
   const inRing = touched ? `0 0 0 4px ${v.ok ? (ctf ? "var(--Rs)" : "var(--Bs)") : "var(--Ys)"}` : "none";
   const helpText = !touched
     ? ctf
       ? "Paste the full flag, including gdgbatna{ }."
-      : "Public GitHub repo or Google Colab notebook."
+      : isUiUx
+        ? "Paste your public Figma link (e.g. https://www.figma.com/design/...)."
+        : "Public GitHub repo or Google Colab notebook."
     : serverErr || v.msg;
   const helpIcon = !touched ? "info" : v.ok && !serverErr ? "circle-check" : "circle-alert";
   const helpC = !touched ? "var(--fg3)" : serverErr ? "var(--Rt)" : v.ok ? "var(--Gt)" : "var(--Yt)";
@@ -387,9 +406,75 @@ export default function SubmissionModal({
                 ) : null}
               </div>
 
-              <p style={{ margin: 0, padding: "14px 16px", borderRadius: 14, background: "var(--bg)", fontSize: 15, lineHeight: 1.6, color: "var(--fg2)" }}>
-                {c.description}
-              </p>
+              <div style={{ margin: 0, padding: "14px 16px", borderRadius: 14, background: "var(--bg)", fontSize: 15, lineHeight: 1.6, color: "var(--fg2)", display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {c.estimatedTime ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 7, background: "var(--s2)", color: "var(--fg2)" }}>
+                      <Icon n="clock" s={12} /> {c.estimatedTime}
+                    </span>
+                  ) : null}
+                  {c.categorySpecificData?.screenCount ? (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 700, padding: "3px 9px", borderRadius: 7, background: "var(--Bs)", color: "var(--Bt)" }}>
+                      {String(c.categorySpecificData.screenCount)}
+                    </span>
+                  ) : null}
+                </div>
+                <p style={{ margin: 0 }}>{c.fullDescription || c.description}</p>
+                {c.instructions ? (
+                  <div style={{ paddingTop: 8, borderTop: "1px solid var(--ln)", fontSize: 13.5, whiteSpace: "pre-line", color: "var(--fg2)" }}>
+                    <b style={{ display: "block", marginBottom: 4, color: "var(--fg)" }}>Instructions</b>
+                    {c.instructions}
+                  </div>
+                ) : null}
+                {Array.isArray(c.learningObjectives) && c.learningObjectives.length > 0 ? (
+                  <div style={{ paddingTop: 8, borderTop: "1px solid var(--ln)", fontSize: 13 }}>
+                    <b style={{ display: "block", marginBottom: 4, color: "var(--fg)" }}>Learning Objectives</b>
+                    <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 3 }}>
+                      {c.learningObjectives.map((obj, idx) => (
+                        <li key={idx}>{obj}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {c.categorySpecificData?.examples && Array.isArray(c.categorySpecificData.examples) ? (
+                  <div style={{ paddingTop: 8, borderTop: "1px solid var(--ln)", fontSize: 13 }}>
+                    <b style={{ display: "block", marginBottom: 4, color: "var(--fg)" }}>Input / Output Examples</b>
+                    {c.categorySpecificData.constraints ? (
+                      <div style={{ fontFamily: "var(--fm)", fontSize: 12, color: "var(--fg3)", marginBottom: 6 }}>
+                        Constraints: {String(c.categorySpecificData.constraints)}
+                      </div>
+                    ) : null}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {c.categorySpecificData.examples.map((ex: any, idx: number) => (
+                        <div key={idx} style={{ padding: "8px 10px", borderRadius: 8, background: "var(--s1)", border: "1px solid var(--ln)", fontFamily: "var(--fm)", fontSize: 12 }}>
+                          <div><b>In:</b> {String(ex.input).replace(/\n/g, " | ")}</div>
+                          <div><b>Out:</b> {String(ex.output).replace(/\n/g, " | ")}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {Array.isArray(c.resources) && c.resources.length > 0 ? (
+                  <div style={{ paddingTop: 8, borderTop: "1px solid var(--ln)", fontSize: 13 }}>
+                    <b style={{ display: "block", marginBottom: 6, color: "var(--fg)" }}>Resources</b>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {c.resources.filter((r) => isSafeUrl(r.url)).map((r, idx) => (
+                        <a
+                          key={idx}
+                          href={r.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", borderRadius: 9, background: "var(--s1)", border: "1px solid var(--ln)", fontSize: 13, color: "var(--Bt)", textDecoration: "none" }}
+                        >
+                          <Icon n="external-link" s={14} />
+                          <span style={{ fontWeight: 600 }}>{r.title}</span>
+                          {r.type ? <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--fg3)", textTransform: "uppercase" }}>{r.type}</span> : null}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
 
               {(c.hints || []).length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -554,8 +639,8 @@ export default function SubmissionModal({
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <label htmlFor="pm-in" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700 }}>
-                    <Icon n="link" s={17} style={{ color: `var(--${k}t)` }} />
-                    {c.type === "ai" ? "Notebook or repo link" : "Solution link"}
+                    <Icon n={isUiUx ? "mouse-pointer-2" : "link"} s={17} style={{ color: `var(--${k}t)` }} />
+                    {isUiUx ? "Figma design link" : c.type === "ai" ? "Notebook or repo link" : "Solution link"}
                   </label>
                   <div
                     style={{
@@ -571,7 +656,7 @@ export default function SubmissionModal({
                       transition: "border-color .12s, box-shadow .12s",
                     }}
                   >
-                    <Icon n={v.host === "Colab notebook" ? "notebook-pen" : v.host === "GitHub repo" ? "github" : "link"} s={20} />
+                    <Icon n={v.host === "Figma design" ? "mouse-pointer-2" : v.host === "Colab notebook" ? "notebook-pen" : v.host === "GitHub repo" ? "github" : "link"} s={20} />
                     <input
                       id="pm-in"
                       ref={inputRef}
@@ -581,10 +666,16 @@ export default function SubmissionModal({
                         setServerErr(null);
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") void submit();
+                        if (e.key === "Enter" && !isUiUx) void submit();
                       }}
                       disabled={busy}
-                      placeholder="https://github.com/you/solution"
+                      placeholder={
+                        isUiUx
+                          ? "https://www.figma.com/design/..."
+                          : c.type === "ai"
+                            ? "https://colab.research.google.com/..."
+                            : "https://github.com/you/solution"
+                      }
                       autoComplete="off"
                       spellCheck={false}
                       aria-describedby="pm-help"
@@ -611,6 +702,35 @@ export default function SubmissionModal({
                       </span>
                     ) : null}
                   </div>
+
+                  {isUiUx && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
+                      <textarea
+                        value={explanation}
+                        onChange={(e) => setExplanation(e.target.value)}
+                        disabled={busy}
+                        rows={2}
+                        placeholder="Short explanation of your design decisions (optional)"
+                        style={{ width: "100%", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", font: "400 13.5px var(--fu)", resize: "vertical", boxSizing: "border-box" }}
+                      />
+                      <div style={{ display: "grid", gridTemplateColumns: desk ? "1fr 1fr" : "1fr", gap: 8 }}>
+                        <input
+                          value={portfolioLink}
+                          onChange={(e) => setPortfolioLink(e.target.value)}
+                          disabled={busy}
+                          placeholder="Optional GitHub / portfolio URL"
+                          style={{ height: 40, padding: "0 12px", borderRadius: 10, border: `1px solid ${!portfolioOk ? "var(--R)" : "var(--ln2)"}`, background: "var(--bg)", color: "var(--fg)", font: "400 13px var(--fm)", boxSizing: "border-box" }}
+                        />
+                        <input
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          disabled={busy}
+                          placeholder="Additional notes (optional)"
+                          style={{ height: 40, padding: "0 12px", borderRadius: 10, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", font: "400 13px var(--fu)", boxSizing: "border-box" }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

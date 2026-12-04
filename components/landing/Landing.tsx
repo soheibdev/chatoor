@@ -18,7 +18,7 @@ type TrackDef = {
   short: string;
   name: string;
   icon: string;
-  k: "B" | "R" | "G";
+  k: "B" | "R" | "G" | "Y";
   desc: string;
   sub: string;
   subIcon: string;
@@ -41,6 +41,16 @@ const TRACKS: TrackDef[] = [
     short: "AI", name: "AI / ML", icon: "brain", k: "G",
     desc: "Train, evaluate and ship models on real datasets. Share your notebook from Colab or GitHub.",
     sub: "colab.research.google.com/…", subIcon: "notebook-pen", cta: "Browse AI/ML quests", type: "ai",
+  },
+  {
+    short: "DEV", name: "Development", icon: "globe", k: "Y",
+    desc: "Full-stack web apps, REST APIs, database schemas, and automated tests. Ship real production software.",
+    sub: "github.com/you/project", subIcon: "github", cta: "Browse DEV quests", type: "dev",
+  },
+  {
+    short: "UI/UX", name: "UI/UX Design", icon: "mouse-pointer-2", k: "B",
+    desc: "User flows, wireframing, design systems, and accessible interfaces. Craft and submit your Figma link.",
+    sub: "figma.com/design/…", subIcon: "mouse-pointer-2", cta: "Browse UI/UX quests", type: "uiux",
   },
 ];
 

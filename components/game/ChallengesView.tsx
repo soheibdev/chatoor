@@ -8,11 +8,11 @@ import QuestCard from "./QuestCard";
 import SubmissionModal from "./SubmissionModal";
 import ConqueredOverlay, { type Celebration } from "./ConqueredOverlay";
 import RequireAuth from "@/components/layout/RequireAuth";
-import { useChallenges } from "@/lib/useData";
+import { useCategories, useChallenges } from "@/lib/useData";
 import { usePlayer } from "@/lib/usePlayer";
 import useIsDesktop from "@/lib/useIsDesktop";
 import {
-  LAST_RANK, SEEN_WINS, TRACK, stateOf, streakOf, tierFor,
+  LAST_RANK, SEEN_WINS, TRACK, stateOf, streakOf, tierFor, trackInfo,
   type Challenge, type TrackKey,
 } from "@/lib/game";
 
@@ -78,6 +78,7 @@ function Challenges() {
     return () => window.removeEventListener("keydown", onKey);
   }, [sel]);
 
+  const { data: categories } = useCategories();
   const { data, isLoading, isFetching, isError, refetch, pageCount } = useChallenges({
     type: track !== "all" ? track : undefined,
     difficulty: diff !== "all" ? diff : undefined,
@@ -170,7 +171,10 @@ function Challenges() {
       aria: `${label}: ${a} of ${b} solved`,
     };
   };
-  const rings = [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G")];
+  const activeCats = (categories ?? []).filter((c) => c.isActive !== false);
+  const rings = activeCats.length
+    ? activeCats.map((cat) => ring(cat.shortName, cat.icon, cat.slug, cat.colorKey))
+    : [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G"), ring("DEV", "globe", "dev", "Y"), ring("UI/UX", "mouse-pointer-2", "uiux", "B")];
 
   const tab = (id: string, label: string, icon: string, key?: string) => {
     const on = track === id;
@@ -185,7 +189,12 @@ function Challenges() {
       cbg: key ? `var(--${key}s)` : "var(--ln2)",
     };
   };
-  const trackTabs = [tab("all", "All", "layout-grid"), tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G")];
+  const trackTabs = [
+    tab("all", "All", "layout-grid"),
+    ...(activeCats.length
+      ? activeCats.map((cat) => tab(cat.slug, cat.shortName, cat.icon, cat.colorKey))
+      : [tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G"), tab("dev", "DEV", "globe", "Y"), tab("uiux", "UI/UX", "mouse-pointer-2", "B")]),
+  ];
 
   const onTable = filtered.reduce((s, c) => s + (stateOf(c.submissions) === "accepted" ? 0 : c.points), 0);
   const nextLine = ranked && above ? `You’re #${rank}. Next rank in ${gap} pts.` : "You’re #1. Defend your crown.";

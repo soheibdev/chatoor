@@ -33,15 +33,19 @@ export default function AdminShell({ title, children }: { title: string; childre
 
   useEffect(() => setTheme(readTheme()), []);
 
+  const roleUpper = user?.role?.toUpperCase() || "";
+  const isAdminOrManager = roleUpper === "ADMIN" || roleUpper === "MANAGER";
+  const isManager = roleUpper === "MANAGER";
+
   useEffect(() => {
     if (!loading) {
       if (!user) {
         router.replace("/login");
-      } else if (user.role !== "admin") {
+      } else if (!isAdminOrManager) {
         router.replace("/challenges");
       }
     }
-  }, [loading, user, router]);
+  }, [loading, user, isAdminOrManager, router]);
 
   useEffect(() => {
     const read = () => setMobile(window.innerWidth < 768);
@@ -83,6 +87,8 @@ export default function AdminShell({ title, children }: { title: string; childre
     { href: "/dashboard/users", label: "Participants", icon: "users", count: participants?.length, pending: false },
     { href: "/dashboard/submissions", label: "Submissions", icon: "inbox", count: pendingN, pending: true },
     { href: "/dashboard/challenges", label: "Challenges", icon: "swords", count: challenges?.length, pending: false },
+    { href: "/dashboard/resources", label: "Resources", icon: "book-open", count: undefined, pending: false },
+    ...(isManager ? [{ href: "/dashboard/audit-logs", label: "Audit Logs", icon: "shield-check", count: undefined, pending: false }] : []),
   ];
 
   const doLogout = async (e: React.MouseEvent) => {
@@ -114,7 +120,7 @@ export default function AdminShell({ title, children }: { title: string; childre
     );
   }
 
-  if (user.role !== "admin") {
+  if (!isAdminOrManager) {
     return (
       <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg)", color: "var(--fg3)", fontSize: 13.5 }}>
         Redirecting to challenges…
