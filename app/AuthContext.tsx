@@ -152,14 +152,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const authenticateWithGoogle = useCallback(async (idToken: string, turnstileToken?: string) => {
     const res = await API.authenticateWithGoogle(idToken, turnstileToken);
-    if (res.status === "authenticated") {
+    if (res.status === "profile_incomplete") {
+      return { status: "profile_incomplete" as const };
+    }
+    if (res.status === "authenticated" || (res.success && (res.data as MeUser)?.id)) {
       const candidate = res.data as MeUser;
       const u = candidate?.id && candidate?.email ? candidate : await API.fetchMe();
       setUser(u);
       setOffline(false);
       return { status: "authenticated" as const, user: u };
     }
-    return { status: "profile_incomplete" as const };
+    throw new Error(res.message || "Unexpected Google authentication response.");
   }, []);
 
   const completeGoogleProfile = useCallback(

@@ -50,9 +50,16 @@ export default function CompleteProfileView() {
         setMissingFields(profile.missingFields);
         setLoadingProfile(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (!active) return;
-        setLoadError("Your Google sign-in session expired or is missing. Please sign in again.");
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status === 404) {
+          setLoadError("Profile completion endpoint is unavailable on the server. Please contact support or try again later.");
+        } else if (status && status >= 500) {
+          setLoadError("Server error while loading your Google profile. Please try again in a moment.");
+        } else {
+          setLoadError("Your Google sign-in session expired or is missing. Please sign in again.");
+        }
         setLoadingProfile(false);
       });
     return () => {
