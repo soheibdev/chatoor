@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/app/AuthContext";
+import { resolveAvatarUrl } from "@/lib/api";
 import { usePlayer } from "@/lib/usePlayer";
 import { readTheme, toggleTheme, type Theme } from "@/lib/theme";
 import { T } from "@/components/ui/toast";
@@ -295,9 +296,19 @@ export default function Navbar({ mode, active }: { mode: NavMode; active: string
                     fontSize: 12,
                     background: avBg,
                     color: avFg,
+                    overflow: "hidden",
                   }}
                 >
-                  {ini}
+                  {resolveAvatarUrl(user?.avatarUrl) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={resolveAvatarUrl(user?.avatarUrl)!}
+                      alt={nick}
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    ini
+                  )}
                 </span>
                 <span
                   style={{
@@ -600,9 +611,19 @@ export default function Navbar({ mode, active }: { mode: NavMode; active: string
                   fontSize: 13,
                   background: avBg,
                   color: avFg,
+                  overflow: "hidden",
                 }}
               >
-                {ini}
+                {resolveAvatarUrl(user?.avatarUrl) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={resolveAvatarUrl(user?.avatarUrl)!}
+                    alt={nick}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  ini
+                )}
               </span>
               <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minWidth: 96 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1 }}>{nick}</span>
@@ -658,9 +679,19 @@ export default function Navbar({ mode, active }: { mode: NavMode; active: string
                         fontSize: 17,
                         background: avBg,
                         color: avFg,
+                        overflow: "hidden",
                       }}
                     >
-                      {ini}
+                      {resolveAvatarUrl(user?.avatarUrl) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={resolveAvatarUrl(user?.avatarUrl)!}
+                          alt={nick}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : (
+                        ini
+                      )}
                     </span>
                     <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                       <span style={{ fontWeight: 700, fontSize: 16 }}>{nick}</span>

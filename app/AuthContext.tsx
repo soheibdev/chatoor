@@ -14,10 +14,28 @@ interface AuthValue {
   /** true when the session is a local review session (backend unreachable) */
   offline: boolean;
   fetchUser: () => Promise<MeUser | null>;
-  login: (email: string, password: string) => Promise<MeUser>;
-  loginWithGoogle: (idToken: string) => Promise<MeUser>;
-  linkGoogleAccount: (idToken: string, password: string) => Promise<MeUser>;
-  register: (body: { full_name: string; nick_name: string; email: string; password: string }) => Promise<MeUser>;
+  login: (email: string, password: string, turnstileToken?: string) => Promise<MeUser>;
+  authenticateWithGoogle: (
+    idToken: string,
+    turnstileToken?: string,
+  ) => Promise<{ status: "authenticated"; user: MeUser } | { status: "profile_incomplete" }>;
+  completeGoogleProfile: (body: {
+    nick_name: string;
+    full_name?: string;
+    avatar?: File | null;
+    turnstileToken?: string;
+    loginTurnstileToken?: string;
+  }) => Promise<MeUser>;
+  linkGoogleAccount: (body: { idToken?: string; password: string; turnstileToken?: string }) => Promise<MeUser>;
+  register: (body: {
+    full_name: string;
+    nick_name: string;
+    email: string;
+    password: string;
+    avatar?: File | null;
+    turnstileToken?: string;
+    loginTurnstileToken?: string;
+  }) => Promise<MeUser>;
   logout: () => Promise<void>;
   setUser: (u: MeUser | null) => void;
 }
@@ -73,10 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchUser]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, turnstileToken?: string) => {
       try {
-        await API.login(email, password);
-        const u = await API.fetchMe();
+        const res = await API.login(email, password, turnstileToken);
+        const u = res.data?.id && res.data?.email ? res.data : await API.fetchMe();
         setUser(u);
         setOffline(false);
         return u;
@@ -96,10 +114,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (body: { full_name: string; nick_name: string; email: string; password: string }) => {
+    async (body: {
+      full_name: string;
+      nick_name: string;
+      email: string;
+      password: string;
+      avatar?: File | null;
+      turnstileToken?: string;
+      loginTurnstileToken?: string;
+    }) => {
       try {
         await API.registerParticipant(body);
-        await API.login(body.email, body.password);
+        await API.login(body.email, body.password, body.loginTurnstileToken);
         const u = await API.fetchMe();
         setUser(u);
         setOffline(false);
@@ -124,21 +150,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const loginWithGoogle = useCallback(async (idToken: string) => {
-    await API.loginWithGoogle(idToken);
-    const u = await API.fetchMe();
-    setUser(u);
-    setOffline(false);
-    return u;
+  const authenticateWithGoogle = useCallback(async (idToken: string, turnstileToken?: string) => {
+    const res = await API.authenticateWithGoogle(idToken, turnstileToken);
+    if (res.status === "authenticated") {
+      const candidate = res.data as MeUser;
+      const u = candidate?.id && candidate?.email ? candidate : await API.fetchMe();
+      setUser(u);
+      setOffline(false);
+      return { status: "authenticated" as const, user: u };
+    }
+    return { status: "profile_incomplete" as const };
   }, []);
 
-  const linkGoogleAccount = useCallback(async (idToken: string, password: string) => {
-    await API.linkGoogleAccount(idToken, password);
-    const u = await API.fetchMe();
-    setUser(u);
-    setOffline(false);
-    return u;
-  }, []);
+  const completeGoogleProfile = useCallback(
+    async (body: { nick_name: string; full_name?: string; avatar?: File | null; turnstileToken?: string }) => {
+      const res = await API.completeGoogleProfile(body);
+      const u = res.data?.id && res.data?.email ? res.data : await API.fetchMe();
+      setUser(u);
+      setOffline(false);
+      return u;
+    },
+    [],
+  );
+
+  const linkGoogleAccount = useCallback(
+    async (body: { idToken?: string; password: string; turnstileToken?: string }) => {
+      await API.linkGoogleAccount(body);
+      const u = await API.fetchMe();
+      setUser(u);
+      setOffline(false);
+      return u;
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -151,8 +195,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ user, loading, offline, fetchUser, login, loginWithGoogle, linkGoogleAccount, register, logout, setUser }),
-    [user, loading, offline, fetchUser, login, loginWithGoogle, linkGoogleAccount, register, logout],
+    () => ({
+      user,
+      loading,
+      offline,
+      fetchUser,
+      login,
+      authenticateWithGoogle,
+      completeGoogleProfile,
+      linkGoogleAccount,
+      register,
+      logout,
+      setUser,
+    }),
+    [user, loading, offline, fetchUser, login, authenticateWithGoogle, completeGoogleProfile, linkGoogleAccount, register, logout],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

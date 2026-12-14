@@ -17,6 +17,7 @@ const DEFAULT_CATEGORIES_FALLBACK: Category[] = [
   { id: "cat-ctf", slug: "ctf", name: "Cybersecurity (CTF)", shortName: "CTF", description: "Security challenges", icon: "shield", colorKey: "R", defaultSubmissionType: "flag", isActive: true, order: 3 },
   { id: "cat-dev", slug: "dev", name: "Development", shortName: "DEV", description: "Software & Web Dev", icon: "globe", colorKey: "Y", defaultSubmissionType: "github_url", isActive: true, order: 4 },
   { id: "cat-uiux", slug: "uiux", name: "UI/UX Design", shortName: "UI/UX", description: "Design & Figma challenges", icon: "mouse-pointer-2", colorKey: "B", defaultSubmissionType: "figma_url", isActive: true, order: 5 },
+  { id: "cat-design", slug: "design", name: "Design", shortName: "DESIGN", description: "Graphic design, branding & creative assets", icon: "image", colorKey: "Y", defaultSubmissionType: "design_url", isActive: true, order: 6 },
 ];
 
 export function useCategories(all = false) {

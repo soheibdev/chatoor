@@ -1445,7 +1445,7 @@ export default function Makers({
             <div style={{ gridColumn: "1 / -1", padding: desk && tight ? "8px 10px" : "10px 12px", borderRadius: 14, background: "rgba(255,255,255,.05)", border: "1px solid var(--ln)", display: "flex", alignItems: "center", gap: 10 }}>
               <Icon n="calendar-days" s={17} style={{ color: "var(--Yt)" }} />
               <span style={{ fontSize: 12.5, color: "var(--fg3)" }}>Season 1</span>
-              <b style={{ marginLeft: "auto", fontFamily: "var(--fd)", fontSize: 14 }}>Dec 10 → Jan 10</b>
+              <b style={{ marginLeft: "auto", fontFamily: "var(--fd)", fontSize: 14 }}>Dec 17 → Jan 10</b>
             </div>
           </div>
 

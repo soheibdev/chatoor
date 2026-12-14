@@ -11,6 +11,14 @@ import type { Category, Challenge, ChallengeResource, Player, SubmissionType } f
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "https://apidevchallenge.gdgbatna.com/";
 
+export function resolveAvatarUrl(avatarUrl?: string | null): string | null {
+  if (!avatarUrl) return null;
+  const trimmed = avatarUrl.trim();
+  if (!trimmed) return null;
+  if (/^(https?:|blob:|data:)/i.test(trimmed)) return trimmed;
+  return `${API_BASE.replace(/\/+$/, "")}/${trimmed.replace(/^\/+/, "")}`;
+}
+
 export const api = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
@@ -30,13 +38,26 @@ export interface MeUser {
   nick_name?: string;
   full_name?: string;
   role?: string;
+  avatarUrl?: string | null;
 }
 
 /* ---------------- auth ---------------- */
 
-export async function login(email: string, password: string) {
-  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/login", { email, password });
+export async function login(email: string, password: string, turnstileToken?: string) {
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/login", { email, password, turnstileToken });
   return data;
+}
+
+export interface GoogleAuthResult {
+  success: boolean;
+  status: "authenticated" | "profile_incomplete";
+  message?: string;
+  data: MeUser | {
+    email: string;
+    fullName: string | null;
+    avatarUrl: string | null;
+    missingFields: string[];
+  };
 }
 
 export async function fetchGoogleNonce() {
@@ -44,13 +65,77 @@ export async function fetchGoogleNonce() {
   return data.data.nonce;
 }
 
-export async function loginWithGoogle(idToken: string) {
-  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google", { idToken });
+export async function authenticateWithGoogle(idToken: string, turnstileToken?: string) {
+  const { data } = await api.post<GoogleAuthResult>("/auth/google", { idToken, turnstileToken });
   return data;
 }
 
-export async function linkGoogleAccount(idToken: string, password: string) {
-  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google/link", { idToken, password });
+export async function fetchPendingGoogleProfile() {
+  const { data } = await api.get<
+    ApiEnvelope<{
+      email: string;
+      fullName: string | null;
+      avatarUrl: string | null;
+      missingFields: string[];
+    }>
+  >("/auth/google/pending");
+  return data.data;
+}
+
+export async function completeGoogleProfile(body: {
+  nick_name: string;
+  full_name?: string;
+  avatar?: File | null;
+  turnstileToken?: string;
+}) {
+  if (body.avatar) {
+    const fd = new FormData();
+    fd.append("nick_name", body.nick_name);
+    if (body.full_name) fd.append("full_name", body.full_name);
+    if (body.turnstileToken) fd.append("turnstileToken", body.turnstileToken);
+    fd.append("avatar", body.avatar);
+    const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google/complete", fd, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data;
+  }
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google/complete", {
+    nick_name: body.nick_name,
+    full_name: body.full_name,
+    turnstileToken: body.turnstileToken,
+  });
+  return data;
+}
+
+export async function linkGoogleAccount(body: { idToken?: string; password: string; turnstileToken?: string }) {
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/auth/google/link", body);
+  return data;
+}
+
+export async function forgotPassword(email: string, turnstileToken?: string) {
+  const { data } = await api.post<{ success: boolean; message: string }>("/auth/forgot-password", {
+    email,
+    turnstileToken,
+  });
+  return data;
+}
+
+export async function verifyResetOtp(email: string, otp: string, turnstileToken?: string) {
+  const { data } = await api.post<{ success: boolean; message: string }>("/auth/verify-reset-otp", {
+    email,
+    otp,
+    turnstileToken,
+  });
+  return data;
+}
+
+export async function resetPassword(email: string, otp: string, newPassword: string, turnstileToken?: string) {
+  const { data } = await api.post<{ success: boolean; message: string }>("/auth/reset-password", {
+    email,
+    otp,
+    newPassword,
+    turnstileToken,
+  });
   return data;
 }
 
@@ -69,8 +154,29 @@ export async function registerParticipant(body: {
   nick_name: string;
   email: string;
   password: string;
+  avatar?: File | null;
+  turnstileToken?: string;
 }) {
-  const { data } = await api.post<ApiEnvelope<MeUser>>("/participants", body);
+  if (body.avatar) {
+    const fd = new FormData();
+    fd.append("full_name", body.full_name);
+    fd.append("nick_name", body.nick_name);
+    fd.append("email", body.email);
+    fd.append("password", body.password);
+    if (body.turnstileToken) fd.append("turnstileToken", body.turnstileToken);
+    fd.append("avatar", body.avatar);
+    const { data } = await api.post<ApiEnvelope<MeUser>>("/participants", fd, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data;
+  }
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/participants", {
+    full_name: body.full_name,
+    nick_name: body.nick_name,
+    email: body.email,
+    password: body.password,
+    turnstileToken: body.turnstileToken,
+  });
   return data;
 }
 

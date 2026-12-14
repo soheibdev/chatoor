@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/app/AuthContext";
+import { resolveAvatarUrl } from "@/lib/api";
 import { useAdminChallenges, useAdminSubmissions, useParticipants } from "@/lib/useData";
 import { hue, initials } from "@/lib/game";
 import { readTheme, toggleTheme, type Theme } from "@/lib/theme";
@@ -153,7 +154,7 @@ export default function AdminShell({ title, children }: { title: string; childre
           </span>
           <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
             <span style={{ fontFamily: "var(--fd)", fontWeight: 700, fontSize: 15 }}>CHATOOOR</span>
-            <span style={{ fontSize: 11.5, color: "var(--fg3)" }}>Admin · GDG Batna</span>
+            <span style={{ fontSize: 11.5, color: "var(--fg3)" }}>Admin · GDGC Batna</span>
           </span>
         </div>
       )}
@@ -388,11 +389,29 @@ export default function AdminShell({ title, children }: { title: string; childre
                 }
               >
                 {mobile ? (
-                  initials(nick)
+                  resolveAvatarUrl(user?.avatarUrl) ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={resolveAvatarUrl(user?.avatarUrl)!}
+                      alt={nick}
+                      style={{ width: 32, height: 32, borderRadius: 9, objectFit: "cover" }}
+                    />
+                  ) : (
+                    initials(nick)
+                  )
                 ) : (
                   <>
-                    <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12.5, background: `var(--${h}s)`, color: `var(--${h}t)` }}>
-                      {initials(nick)}
+                    <span style={{ width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12.5, background: `var(--${h}s)`, color: `var(--${h}t)`, overflow: "hidden" }}>
+                      {resolveAvatarUrl(user?.avatarUrl) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={resolveAvatarUrl(user?.avatarUrl)!}
+                          alt={nick}
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : (
+                        initials(nick)
+                      )}
                     </span>
                     <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1.2 }}>
                       <b style={{ fontSize: 13.5 }}>{nick}</b>

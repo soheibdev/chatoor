@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, CircleAlert, CircleCheck,
   CircleDashed, CircleX, Clock, Clock3, Code, CodeXml, Compass, Copy, Crown, Ellipsis,
   ExternalLink, Eye, EyeOff, Facebook, FileCode2, FileText, Flag, FlagTriangleRight, Flame,
-  Gamepad2, Github, GraduationCap, Globe, Hammer, Hash, History, House, Inbox, Info, Instagram,
+  Gamepad2, Github, GraduationCap, Globe, Hammer, Hash, History, House, Image as ImageIcon, Inbox, Info, Instagram,
   Languages, LayoutGrid, Lightbulb, Linkedin, List, LoaderCircle, Lock, LogIn, LogOut, Mail,
   Menu,
   MapPin, Maximize, MessageCircle, Mic, Minus, Moon, MousePointer2, NotebookPen, PanelLeftClose,
@@ -17,6 +17,14 @@ import {
 import type { CSSProperties } from "react";
 
 /** lucide-static kebab names (as used by <ym-icon n="…">) → lucide-react components */
+function TikTokIcon({ size = 18 }: { size?: number; strokeWidth?: number; fill?: string; style?: CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z" />
+    </svg>
+  );
+}
+
 const REG = {
   "arrow-down-wide-narrow": ArrowDownWideNarrow,
   "arrow-left": ArrowLeft,
@@ -67,6 +75,7 @@ const REG = {
   hash: Hash,
   history: History,
   house: House,
+  image: ImageIcon,
   inbox: Inbox,
   info: Info,
   instagram: Instagram,
@@ -110,6 +119,7 @@ const REG = {
   sun: Sun,
   swords: Swords,
   terminal: Terminal,
+  tiktok: TikTokIcon,
   "trending-up": TrendingUp,
   trophy: Trophy,
   twitter: Twitter,

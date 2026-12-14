@@ -7,7 +7,7 @@ import { showToast } from "@/components/ui/toast";
 import { updateSubmission, type AdminSubmission } from "@/lib/api";
 import { shouldFallback } from "@/lib/sample";
 import { useAdminSubmissions } from "@/lib/useData";
-import { DIFF, TRACK, hue, initials, rel, tierFor } from "@/lib/game";
+import { DIFF, TRACK, detectDesignPlatform, hue, initials, rel, tierFor } from "@/lib/game";
 import { isSafeUrl } from "@/lib/url";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
@@ -216,9 +216,9 @@ export default function SubmissionsView() {
               />
             </label>
             <div style={{ display: "flex", gap: 3, padding: 3, borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--ln)" }}>
-              {(["all", "ps", "ctf", "ai", "dev", "uiux"] as const).map((t) => {
+              {(["all", "ps", "ctf", "ai", "dev", "uiux", "design"] as const).map((t) => {
                 const on = track === t;
-                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : t === "dev" ? "var(--Yt)" : t === "uiux" ? "var(--Bt)" : "var(--fg)";
+                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : t === "dev" ? "var(--Yt)" : t === "uiux" ? "var(--Bt)" : t === "design" ? "var(--Yt)" : "var(--fg)";
                 return (
                   <button
                     key={t}
@@ -553,9 +553,16 @@ function ReviewDrawer({
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".07em", color: "var(--fg3)" }}>
-              {a.isFlag ? "SUBMITTED FLAG" : "SUBMITTED LINK"}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: ".07em", color: "var(--fg3)" }}>
+                {a.isFlag ? "SUBMITTED FLAG" : "SUBMITTED LINK"}
+              </span>
+              {!a.isFlag && detectDesignPlatform(a.text) && (
+                <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "var(--Bs)", color: "var(--Bt)" }}>
+                  {detectDesignPlatform(a.text)}
+                </span>
+              )}
+            </div>
             <div style={{ padding: 16, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--ln2)", fontFamily: "var(--fm)", fontSize: 16, wordBreak: "break-all", lineHeight: 1.5 }}>
               {a.text}
             </div>

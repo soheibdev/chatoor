@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import RequireAuth from "@/components/layout/RequireAuth";
 import { useChallenges, useLeaderBoard } from "@/lib/useData";
+import { resolveAvatarUrl } from "@/lib/api";
 import { usePlayer } from "@/lib/usePlayer";
 import useIsDesktop from "@/lib/useIsDesktop";
 import { LAST_RANK, hue, initials, rank as rankOf, stateOf, tierFor, type Player } from "@/lib/game";
@@ -23,6 +24,15 @@ export default function LeaderboardView() {
 function av(n: string) {
   const h = hue(n);
   return { avBg: `var(--${h}s)`, avFg: `var(--${h}t)`, ini: initials(n) };
+}
+
+function AvatarContent({ avatarUrl, ini, alt }: { avatarUrl?: string | null; ini: string; alt: string }) {
+  const resolved = resolveAvatarUrl(avatarUrl);
+  if (!resolved) return <>{ini}</>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={resolved} alt={alt} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+  );
 }
 
 function Leaderboard() {
@@ -113,6 +123,7 @@ function Leaderboard() {
       id: p.id,
       rank,
       nick: p.nick_name,
+      avatarUrl: p.avatarUrl ?? null,
       me: isMe,
       showTop: desk && top10 && rank > 3,
       pts: p.points.toLocaleString(),
@@ -146,6 +157,7 @@ function Leaderboard() {
       ...o,
       ...av(p?.nick_name ?? ""),
       nick: p?.nick_name ?? "",
+      avatarUrl: p?.avatarUrl ?? null,
       pts: (p?.points ?? 0).toLocaleString(),
       rank: o.i + 1,
       avFs: desk ? (o.first ? 28 : 22) : 15,
@@ -269,9 +281,10 @@ function Leaderboard() {
                       background: av(sorted[0].nick_name).avBg,
                       color: av(sorted[0].nick_name).avFg,
                       boxShadow: "0 0 0 3px var(--s1),0 0 0 5px var(--ag)",
+                      overflow: "hidden",
                     }}
                   >
-                    {av(sorted[0].nick_name).ini}
+                    <AvatarContent avatarUrl={sorted[0].avatarUrl} ini={av(sorted[0].nick_name).ini} alt={sorted[0].nick_name} />
                   </span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minWidth: 0 }}>
                     <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".1em", color: "var(--Yt)" }}>CHAMPION</span>
@@ -311,9 +324,10 @@ function Leaderboard() {
                               background: a.avBg,
                               color: a.avFg,
                               boxShadow: `0 0 0 2px var(--s1),0 0 0 4px ${METALS[i]}`,
+                              overflow: "hidden",
                             }}
                           >
-                            {a.ini}
+                            <AvatarContent avatarUrl={p.avatarUrl} ini={a.ini} alt={p.nick_name} />
                           </span>
                           <span style={{ fontFamily: "var(--fd)", fontWeight: 900, fontSize: 26, color: METALS[i] }}>{i + 1}</span>
                         </div>
@@ -358,9 +372,10 @@ function Leaderboard() {
                       background: p.avBg,
                       color: p.avFg,
                       boxShadow: `0 0 0 3px var(--bg2),0 0 0 6px ${p.metal},${p.glow}`,
+                      overflow: "hidden",
                     }}
                   >
-                    {p.ini}
+                    <AvatarContent avatarUrl={p.avatarUrl} ini={p.ini} alt={p.nick} />
                   </span>
                   <b style={{ fontSize: p.nFs, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 4 }}>
                     {p.nick}
@@ -483,9 +498,10 @@ function Leaderboard() {
                         backgroundImage: `linear-gradient(${r.avBg},${r.avBg})`,
                         color: r.avFg,
                         boxShadow: "0 0 0 2px var(--s1)",
+                        overflow: "hidden",
                       }}
                     >
-                      {r.ini}
+                      <AvatarContent avatarUrl={r.avatarUrl} ini={r.ini} alt={r.nick} />
                     </span>
                   </span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
@@ -606,6 +622,7 @@ function Leaderboard() {
             show={pinned}
             rank={myRank}
             nick={me.nick_name}
+            avatarUrl={me.avatarUrl ?? user?.avatarUrl ?? null}
             points={myPts}
             gap={R.gap}
             nextRank={R.above ? R.rank - 1 : null}
@@ -624,6 +641,7 @@ function PinnedYou({
   show,
   rank,
   nick,
+  avatarUrl,
   points,
   gap,
   nextRank,
@@ -633,6 +651,7 @@ function PinnedYou({
   show: boolean;
   rank: number;
   nick: string;
+  avatarUrl?: string | null;
   points: number;
   gap: number;
   nextRank: number | null;
@@ -682,9 +701,10 @@ function PinnedYou({
             fontWeight: 700,
             background: a.avBg,
             color: a.avFg,
+            overflow: "hidden",
           }}
         >
-          {a.ini}
+          <AvatarContent avatarUrl={avatarUrl} ini={a.ini} alt={nick} />
         </span>
         <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
           <b style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>

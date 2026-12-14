@@ -16,7 +16,7 @@ const plexAr = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "600"
 export const metadata: Metadata = {
   title: "CHATOOOR · GDGC Batna",
   description:
-    "The challenge arena of GDG Batna’s Dev Department. Weekly Problem Solving, Cybersecurity and AI/ML challenges for GDGC Batna members.",
+    "The challenge arena of GDGC Batna’s Dev Department. Weekly Problem Solving, Cybersecurity and AI/ML challenges for GDGC Batna members.",
   icons: { icon: "/assets/gdgc-mark.png" },
 };
 

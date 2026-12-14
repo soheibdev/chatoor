@@ -177,7 +177,15 @@ export default function AuthFields({ form, height = 50 }: { form: Form; height?:
 }
 
 /** The live player-card preview above the register fields. */
-export function PlayerPreview({ form, note = "your player\ncard" }: { form: Form; note?: string }) {
+export function PlayerPreview({
+  form,
+  note = "your player\ncard",
+  avatarPreviewUrl,
+}: {
+  form: Form;
+  note?: string;
+  avatarPreviewUrl?: string | null;
+}) {
   const COLS = ["var(--B)", "var(--ln2)", "var(--ln2)", "var(--ln2)"];
   return (
     <div
@@ -203,9 +211,19 @@ export function PlayerPreview({ form, note = "your player\ncard" }: { form: Form
           fontWeight: 700,
           background: form.preview.bg,
           color: form.preview.fg,
+          overflow: "hidden",
         }}
       >
-        {form.preview.ini}
+        {avatarPreviewUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarPreviewUrl}
+            alt="Selected profile avatar preview"
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        ) : (
+          form.preview.ini
+        )}
       </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 0 }}>
         <b style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>@{form.preview.nick}</b>

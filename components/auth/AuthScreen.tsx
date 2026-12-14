@@ -8,7 +8,10 @@ import { useAuth } from "@/app/AuthContext";
 import { handleApiError } from "@/lib/api";
 import useIsDesktop from "@/lib/useIsDesktop";
 import AuthFields, { PlayerPreview } from "./AuthFields";
+import { AvatarPicker } from "./AvatarPicker";
+import { ForgotPasswordFlow } from "./ForgotPasswordFlow";
 import { GoogleSignInButton } from "./GoogleSignInButton";
+import { useTurnstile } from "./useTurnstile";
 import { PERKS_IN, PERKS_UP, useAuthForm } from "./useAuthForm";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
@@ -23,13 +26,18 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   const desk = useIsDesktop();
   const router = useRouter();
   const params = useSearchParams();
-  const { user, login, loginWithGoogle, linkGoogleAccount, register } = useAuth();
+  const { user, login, register, authenticateWithGoogle } = useAuth();
+  const { executeTurnstile, TurnstileContainer } = useTurnstile();
   const form = useAuthForm(mode);
   const errRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState(false);
-  const [pendingGoogleToken, setPendingGoogleToken] = useState<string | null>(null);
-  const [linkPassword, setLinkPassword] = useState("");
-  const [linkingBusy, setLinkingBusy] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const turnstilePromiseRef = useRef<Promise<string | undefined> | null>(null);
+  const turnstileStartedAtRef = useRef<number>(0);
+  const googleStartRef = useRef<number | null>(null);
 
   const callbackUrl = params.get("callbackUrl") || "/challenges";
   const gate = !reg && GATE_NAMES[callbackUrl] ? GATE_NAMES[callbackUrl] : null;
@@ -54,24 +62,35 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
     form.setErr(null);
     try {
       if (reg) {
+        const regTurnstile = await executeTurnstile("register");
+        const loginTurnstile = await executeTurnstile("login");
         await register({
           full_name: form.value.full.trim(),
           nick_name: form.value.nick.trim(),
           email: form.value.email.trim(),
           password: form.value.pw,
+          avatar: avatarFile,
+          turnstileToken: regTurnstile,
+          loginTurnstileToken: loginTurnstile,
         });
         setDone(true);
         form.setPhase("success");
         setTimeout(() => router.replace(callbackUrl), 1500);
       } else {
-        await login(form.value.email.trim(), form.value.pw);
+        const turnstileToken = await executeTurnstile("login");
+        await login(form.value.email.trim(), form.value.pw, turnstileToken);
         form.setPhase("idle");
         // the redirect effect above takes over once `user` lands
       }
     } catch (err) {
+      const axiosErr = err as {
+        response?: { status?: number; data?: { message?: string } };
+      };
       const e = handleApiError(err);
+      const serverMsg = axiosErr?.response?.data?.message;
+      const clientMsg = !axiosErr?.response && err instanceof Error ? err.message : null;
       form.setPhase("idle");
-      form.setErr({ t: e.t, m: e.m });
+      form.setErr({ t: e.t, m: serverMsg || clientMsg || e.m });
       form.bump();
       if (reg && e.status === 409) form.setTaken(form.value.nick.trim());
       setTimeout(() => errRef.current?.focus(), 30);
@@ -79,52 +98,65 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   }
 
   const perks = (reg ? PERKS_UP : PERKS_IN).map(([icon, t, k]) => ({ icon, t, bg: `var(--${k}s)`, fg: `var(--${k}t)` }));
-  const busy = form.busy || linkingBusy;
+  const busy = form.busy;
+
+  function handleGoogleStart() {
+    googleStartRef.current = performance.now();
+    turnstileStartedAtRef.current = Date.now();
+    // Pre-execute Turnstile in parallel while the user completes the Google popup
+    turnstilePromiseRef.current = executeTurnstile("google_auth").catch((err) => {
+      turnstilePromiseRef.current = null;
+      throw err;
+    });
+  }
 
   async function handleGoogleCredential(idToken: string) {
     form.setErr(null);
+    setResetNotice(null);
     try {
-      await loginWithGoogle(idToken);
-    } catch (err) {
-      const axiosErr = err as { response?: { status?: number; data?: { code?: string; message?: string } } };
-      if (axiosErr?.response?.status === 409 && axiosErr?.response?.data?.code === "ACCOUNT_LINK_REQUIRED") {
-        setPendingGoogleToken(idToken);
-        setLinkPassword("");
-        form.setErr(null);
-        return;
+      // Turnstile tokens expire after 5 minutes; refresh proactively if popup stayed open > 4 minutes
+      const ageMs = Date.now() - turnstileStartedAtRef.current;
+      const turnstileToken =
+        turnstilePromiseRef.current && ageMs < 240_000
+          ? await turnstilePromiseRef.current
+          : await executeTurnstile("google_auth");
+      turnstilePromiseRef.current = null;
+
+      let res;
+      try {
+        res = await authenticateWithGoogle(idToken, turnstileToken);
+      } catch (firstErr) {
+        const status = (firstErr as { response?: { status?: number } })?.response?.status;
+        if (status === 403) {
+          const freshToken = await executeTurnstile("google_auth");
+          res = await authenticateWithGoogle(idToken, freshToken);
+        } else {
+          throw firstErr;
+        }
       }
+      if (process.env.NODE_ENV !== "production" && googleStartRef.current !== null) {
+        console.debug(`[AuthPerf] google_flow_total=${Math.round(performance.now() - googleStartRef.current)}ms status=${res.status}`);
+        googleStartRef.current = null;
+      }
+      if (res.status === "profile_incomplete") {
+        const nextUrl =
+          "/complete-profile" +
+          (params.get("callbackUrl") ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : "");
+        router.push(nextUrl);
+      } else {
+        router.replace(callbackUrl);
+      }
+    } catch (err) {
+      turnstilePromiseRef.current = null;
+      const axiosErr = err as {
+        response?: { status?: number; data?: { code?: string; message?: string } };
+      };
       const mapped = handleApiError(err);
       const serverMsg = axiosErr?.response?.data?.message;
-      form.setErr({ t: "Google sign-in failed.", m: serverMsg || mapped.m });
+      const clientMsg = !axiosErr?.response && err instanceof Error ? err.message : null;
+      form.setErr({ t: "Google sign-in failed.", m: serverMsg || clientMsg || mapped.m });
       form.bump();
       setTimeout(() => errRef.current?.focus(), 30);
-    }
-  }
-
-  async function handleLinkSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!pendingGoogleToken || linkingBusy) return;
-    if (!linkPassword) {
-      form.setErr({ t: "Password required.", m: "Enter your account password to link Google Sign-In." });
-      return;
-    }
-    setLinkingBusy(true);
-    form.setErr(null);
-    try {
-      await linkGoogleAccount(pendingGoogleToken, linkPassword);
-      setPendingGoogleToken(null);
-      setLinkPassword("");
-    } catch (err) {
-      const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
-      const mapped = handleApiError(err);
-      form.setErr({
-        t: axiosErr?.response?.status === 401 ? "Incorrect password." : "Account linking failed.",
-        m: axiosErr?.response?.data?.message || mapped.m,
-      });
-      form.bump();
-      setTimeout(() => errRef.current?.focus(), 30);
-    } finally {
-      setLinkingBusy(false);
     }
   }
 
@@ -240,10 +272,20 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                   background: form.preview.bg,
                   color: form.preview.fg,
                   boxShadow: "0 0 0 6px var(--s1),0 0 0 8px var(--G)",
+                  overflow: "hidden",
                   animation: "ymPop .34s cubic-bezier(.34,1.56,.64,1) both",
                 }}
               >
-                {form.preview.ini}
+                {avatarPreviewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarPreviewUrl}
+                    alt="Profile picture"
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  form.preview.ini
+                )}
               </span>
               <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".1em", color: "var(--Gt)" }}>PLAYER CREATED</span>
               <b style={{ fontFamily: "var(--fd)", fontSize: 24, lineHeight: 1.15 }}>
@@ -259,7 +301,7 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
             </div>
           ) : (
             <>
-              {reg ? <PlayerPreview form={form} /> : null}
+              {reg ? <PlayerPreview form={form} avatarPreviewUrl={avatarPreviewUrl} /> : null}
 
               {gate ? (
                 <div
@@ -303,92 +345,23 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                 </div>
               ) : null}
 
-              {pendingGoogleToken ? (
-                <form onSubmit={handleLinkSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      background: "var(--Bs)",
-                      border: "1px solid var(--B)",
-                      fontSize: 13.5,
-                      color: "var(--fg)",
-                      lineHeight: 1.45,
-                    }}
-                  >
-                    <b>Link your Google account</b>
-                    <div style={{ color: "var(--fg2)", marginTop: 4 }}>
-                      An account with this email already exists. Enter your current password to confirm ownership and link Google Sign-In.
-                    </div>
-                  </div>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, fontWeight: 600 }}>
-                    Account password
-                    <input
-                      type="password"
-                      value={linkPassword}
-                      onChange={(e) => setLinkPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      autoComplete="current-password"
-                      disabled={linkingBusy}
-                      style={{
-                        height: 46,
-                        padding: "0 14px",
-                        borderRadius: 12,
-                        border: "1px solid var(--ln2)",
-                        background: "var(--bg)",
-                        color: "var(--fg)",
-                        fontSize: 15,
-                      }}
-                    />
-                  </label>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button
-                      type="submit"
-                      disabled={linkingBusy}
-                      className="ym-press"
-                      style={{
-                        flex: 1,
-                        height: 46,
-                        border: 0,
-                        borderRadius: 12,
-                        background: "var(--btn)",
-                        boxShadow: "0 3px 0 var(--btnd)",
-                        color: "#fff",
-                        font: "700 15px var(--fu)",
-                        cursor: "pointer",
-                        opacity: linkingBusy ? 0.8 : 1,
-                      }}
-                    >
-                      {linkingBusy ? "Linking…" : "Confirm & link Google"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={linkingBusy}
-                      onClick={() => {
-                        setPendingGoogleToken(null);
-                        setLinkPassword("");
-                        form.setErr(null);
-                      }}
-                      style={{
-                        height: 46,
-                        padding: "0 16px",
-                        borderRadius: 12,
-                        border: "1px solid var(--ln2)",
-                        background: "transparent",
-                        color: "var(--fg2)",
-                        font: "600 14px var(--fu)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </form>
+              {forgotMode && !reg ? (
+                <ForgotPasswordFlow
+                  initialEmail={form.value.email}
+                  executeTurnstile={executeTurnstile}
+                  onBack={(successMessage) => {
+                    setForgotMode(false);
+                    form.setErr(null);
+                    if (successMessage) setResetNotice(successMessage);
+                  }}
+                />
               ) : (
                 <>
                   <GoogleSignInButton
+                    onStart={handleGoogleStart}
                     onCredential={handleGoogleCredential}
                     onError={(m) => {
+                      turnstilePromiseRef.current = null;
                       form.setErr({ t: "Google sign-in unavailable.", m });
                       form.bump();
                     }}
@@ -402,7 +375,57 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                   </div>
 
                   <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }} noValidate>
+                    {resetNotice && (
+                      <div
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: 12,
+                          background: "var(--Gs)",
+                          border: "1px solid var(--G)",
+                          color: "var(--Gt)",
+                          fontSize: 13.5,
+                        }}
+                      >
+                        {resetNotice}
+                      </div>
+                    )}
                     <AuthFields form={form} />
+                    {reg && (
+                      <AvatarPicker
+                        file={avatarFile}
+                        previewUrl={avatarPreviewUrl}
+                        fallbackInitials={form.preview.ini}
+                        fallbackBg={form.preview.bg}
+                        fallbackFg={form.preview.fg}
+                        disabled={busy}
+                        onChange={(file, url) => {
+                          setAvatarFile(file);
+                          setAvatarPreviewUrl(url);
+                        }}
+                      />
+                    )}
+                    {!reg && (
+                      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -6 }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetNotice(null);
+                            form.setErr(null);
+                            setForgotMode(true);
+                          }}
+                          style={{
+                            border: 0,
+                            background: "transparent",
+                            padding: 0,
+                            color: "var(--B)",
+                            font: "600 13px var(--fu)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                    )}
                     <button
                       type="submit"
                       aria-busy={busy}
@@ -433,6 +456,7 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                   </form>
                 </>
               )}
+              <TurnstileContainer />
 
               <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, color: "var(--fg3)" }}>
                 <span style={{ flex: 1, height: 1, background: "var(--ln)" }} />

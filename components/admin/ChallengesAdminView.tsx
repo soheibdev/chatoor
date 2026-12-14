@@ -34,6 +34,7 @@ const TRACK_OPTIONS: { key: TrackKey; label: string; icon: string }[] = [
   { key: "ai", label: "AI / ML", icon: "brain" },
   { key: "dev", label: "Development", icon: "globe" },
   { key: "uiux", label: "UI/UX Design", icon: "mouse-pointer-2" },
+  { key: "design", label: "Design", icon: "image" },
 ];
 
 const DIFF_OPTIONS: { key: DiffKey; label: string; pips: number; color: string }[] = [
@@ -821,7 +822,15 @@ function ChallengeFormModal({
   const [type, setType] = useState<TrackKey>(initialData?.type || "ps");
   const [submissionType, setSubmissionType] = useState<string>(
     initialData?.submissionType ||
-      (initialData?.type === "ctf" ? "flag" : initialData?.type === "uiux" ? "figma_url" : initialData?.type === "ai" ? "colab_url" : "github_url"),
+      (initialData?.type === "ctf"
+        ? "flag"
+        : initialData?.type === "uiux"
+          ? "figma_url"
+          : initialData?.type === "design"
+            ? "design_url"
+            : initialData?.type === "ai"
+              ? "colab_url"
+              : "github_url"),
   );
   const normalizedDiff =
     initialData?.difficulty === ("low" as any)
@@ -849,6 +858,7 @@ function ChallengeFormModal({
     setType(nextType);
     if (nextType === "ctf") setSubmissionType("flag");
     else if (nextType === "uiux") setSubmissionType("figma_url");
+    else if (nextType === "design") setSubmissionType("design_url");
     else if (nextType === "ai") setSubmissionType("colab_url");
     else setSubmissionType("github_url");
   }
@@ -1196,6 +1206,7 @@ function ChallengeFormModal({
               >
                 <option value="github_url">GitHub Repository URL</option>
                 <option value="figma_url">Figma Design URL</option>
+                <option value="design_url">Design Project URL (Drive / Canva / Figma)</option>
                 <option value="colab_url">Google Colab / Notebook URL</option>
                 <option value="flag">CTF Flag (gdgbatna&#123;...&#125;)</option>
                 <option value="url">Generic HTTP/HTTPS URL</option>

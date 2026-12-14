@@ -47,9 +47,10 @@ export default function SubmissionModal({
 
   const tr = trackInfo(c.type);
   const k = tr.k;
-  const subType = c.submissionType || (c.type === "ctf" ? "flag" : c.type === "uiux" ? "figma_url" : c.type === "ai" ? "colab_url" : "github_url");
+  const subType = c.submissionType || (c.type === "ctf" ? "flag" : c.type === "uiux" ? "figma_url" : c.type === "design" ? "design_url" : c.type === "ai" ? "colab_url" : "github_url");
   const ctf = c.type === "ctf" || subType === "flag";
   const isUiUx = c.type === "uiux" || subType === "figma_url";
+  const isDesign = c.type === "design" || subType === "design_url";
   const st = stateOf(c.submissions);
   const n = DIFF[c.difficulty]?.n ?? 1;
   const busy = phase === "loading";
@@ -146,9 +147,11 @@ export default function SubmissionModal({
   const helpText = !touched
     ? ctf
       ? "Paste the full flag, including gdgbatna{ }."
-      : isUiUx
-        ? "Paste your public Figma link (e.g. https://www.figma.com/design/...)."
-        : "Public GitHub repo or Google Colab notebook."
+      : isDesign
+        ? "Make sure your link is accessible to reviewers. Supports Google Drive, Canva, and Figma."
+        : isUiUx
+          ? "Paste your public Figma link (e.g. https://www.figma.com/design/...)."
+          : "Public GitHub repo or Google Colab notebook."
     : serverErr || v.msg;
   const helpIcon = !touched ? "info" : v.ok && !serverErr ? "circle-check" : "circle-alert";
   const helpC = !touched ? "var(--fg3)" : serverErr ? "var(--Rt)" : v.ok ? "var(--Gt)" : "var(--Yt)";
@@ -639,8 +642,8 @@ export default function SubmissionModal({
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <label htmlFor="pm-in" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700 }}>
-                    <Icon n={isUiUx ? "mouse-pointer-2" : "link"} s={17} style={{ color: `var(--${k}t)` }} />
-                    {isUiUx ? "Figma design link" : c.type === "ai" ? "Notebook or repo link" : "Solution link"}
+                    <Icon n={isDesign ? "image" : isUiUx ? "mouse-pointer-2" : "link"} s={17} style={{ color: `var(--${k}t)` }} />
+                    {isDesign ? "Design Project URL" : isUiUx ? "Figma design link" : c.type === "ai" ? "Notebook or repo link" : "Solution link"}
                   </label>
                   <div
                     style={{
@@ -666,15 +669,17 @@ export default function SubmissionModal({
                         setServerErr(null);
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && !isUiUx) void submit();
+                        if (e.key === "Enter" && !isUiUx && !isDesign) void submit();
                       }}
                       disabled={busy}
                       placeholder={
-                        isUiUx
-                          ? "https://www.figma.com/design/..."
-                          : c.type === "ai"
-                            ? "https://colab.research.google.com/..."
-                            : "https://github.com/you/solution"
+                        isDesign
+                          ? "https://www.figma.com/... or https://www.canva.com/... or https://drive.google.com/..."
+                          : isUiUx
+                            ? "https://www.figma.com/design/..."
+                            : c.type === "ai"
+                              ? "https://colab.research.google.com/..."
+                              : "https://github.com/you/solution"
                       }
                       autoComplete="off"
                       spellCheck={false}
@@ -702,6 +707,19 @@ export default function SubmissionModal({
                       </span>
                     ) : null}
                   </div>
+
+                  {isDesign && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
+                      <textarea
+                        value={explanation}
+                        onChange={(e) => setExplanation(e.target.value)}
+                        disabled={busy}
+                        rows={2}
+                        placeholder="Optional description of your design work"
+                        style={{ width: "100%", padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ln2)", background: "var(--bg)", color: "var(--fg)", font: "400 13.5px var(--fu)", resize: "vertical", boxSizing: "border-box" }}
+                      />
+                    </div>
+                  )}
 
                   {isUiUx && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>

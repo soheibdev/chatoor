@@ -66,7 +66,7 @@ export default function CommunityView() {
           <div style={{ flex: "1 1 240px", minWidth: 0, display: "flex", flexDirection: "column", gap: 14 }}>
             <span dir="ltr" style={{ fontFamily: "var(--fm)", fontSize: 13, color: "var(--fg3)" }}>&lt;community/&gt;</span>
             <h1 style={{ margin: 0, fontFamily: "var(--fd)", fontWeight: 800, fontSize: cmH1, lineHeight: 1.08, letterSpacing: "-.02em" }}>
-              Google Developer Groups Batna
+              Google Developer Groups on Campus Batna
             </h1>
             <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.6, color: "var(--fg2)" }}>
               A student-run community at Univ. Batna 2 for anyone who builds. Workshops, hackathons, talks and a lot of late-night
@@ -137,7 +137,7 @@ export default function CommunityView() {
           </p>
           <div style={{ position: "relative", marginTop: "auto", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
             <a
-              href="https://discord.gg/gdgbatna"
+              href="https://discord.gg/43ca3PNSa"
               target="_blank"
               rel="noopener"
               style={{
@@ -158,7 +158,7 @@ export default function CommunityView() {
               Join Discord server
               <Icon n="external-link" s={17} />
             </a>
-            <span style={{ fontFamily: "var(--fm)", fontSize: 13.5, whiteSpace: "nowrap" }}>discord.gg/gdgbatna</span>
+            <span style={{ fontFamily: "var(--fm)", fontSize: 13.5, whiteSpace: "nowrap" }}>discord.gg/43ca3PNSa</span>
           </div>
         </div>
       </div>

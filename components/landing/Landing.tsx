@@ -52,6 +52,11 @@ const TRACKS: TrackDef[] = [
     desc: "User flows, wireframing, design systems, and accessible interfaces. Craft and submit your Figma link.",
     sub: "figma.com/design/…", subIcon: "mouse-pointer-2", cta: "Browse UI/UX quests", type: "uiux",
   },
+  {
+    short: "DESIGN", name: "Design", icon: "image", k: "Y",
+    desc: "Graphic design, branding, social media visuals, and creative assets. Submit via Google Drive, Canva, or Figma.",
+    sub: "canva.com / figma.com / drive.google.com", subIcon: "image", cta: "Browse DESIGN quests", type: "design",
+  },
 ];
 
 const FEATURES = [
@@ -163,7 +168,7 @@ export default function Landing() {
                 }}
               >
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--G)", animation: "ymPulse 1.6s infinite" }} />
-                Registration open · Season 1 starts Dec 10
+                Registration open · Season 1 starts Dec 17
               </span>
               <h1 style={{ margin: 0, fontFamily: "var(--fd)", fontWeight: 800, fontSize: heroFs, lineHeight: 0.98, letterSpacing: "-.035em" }}>
                 <span style={{ color: "var(--Bt)" }}>Code</span> it.
@@ -273,7 +278,7 @@ export default function Landing() {
                 <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", alignItems: "center", gap: 18 }}>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>STARTS</div>
-                    <div style={{ fontFamily: "var(--fd)", fontWeight: 700, fontSize: dateFs, marginTop: 4 }}>Dec 10</div>
+                    <div style={{ fontFamily: "var(--fd)", fontWeight: 700, fontSize: dateFs, marginTop: 4 }}>Dec 17</div>
                   </div>
                   <div style={{ display: "flex", gap: 4, height: 8 }}>
                     {COLS.map((c) => (
@@ -414,16 +419,37 @@ export default function Landing() {
                     padding: 22,
                     boxSizing: "border-box",
                     display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "flex-start",
+                    alignItems: "center",
+                    gap: 16,
                   }}
                 >
                   <span
-                    style={{ width: 54, height: 54, borderRadius: 16, display: "grid", placeItems: "center", background: `var(--${t.k})`, color: "#fff" }}
+                    style={{
+                      width: 54,
+                      height: 54,
+                      flexShrink: 0,
+                      borderRadius: 16,
+                      display: "grid",
+                      placeItems: "center",
+                      background: `var(--${t.k})`,
+                      color: "#fff",
+                    }}
                   >
                     <Icon n={t.icon} s={27} />
                   </span>
-                  <span style={{ fontFamily: "var(--fd)", fontWeight: 900, fontSize: 64, lineHeight: 0.9, color: `var(--${t.k}t)` }}>
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      textAlign: "center",
+                      fontFamily: "var(--fd)",
+                      fontWeight: 900,
+                      fontSize: "clamp(28px, 3.2vw, 48px)",
+                      lineHeight: 0.95,
+                      whiteSpace: "nowrap",
+                      color: `var(--${t.k}t)`,
+                    }}
+                  >
                     {t.short}
                   </span>
                 </div>

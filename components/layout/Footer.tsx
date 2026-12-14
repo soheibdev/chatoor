@@ -7,12 +7,12 @@ import { useAuth } from "@/app/AuthContext";
 import useIsDesktop from "@/lib/useIsDesktop";
 
 export const SOCIALS: { name: string; icon: string; handle: string; href: string }[] = [
-  { name: "Discord", icon: "message-circle", handle: "gdgbatna", href: "https://discord.gg/gdgbatna" },
-  { name: "Instagram", icon: "instagram", handle: "@gdg_batna", href: "https://instagram.com/gdg_batna" },
-  { name: "Facebook", icon: "facebook", handle: "gdgbatna", href: "https://facebook.com/gdgbatna" },
-  { name: "X / Twitter", icon: "twitter", handle: "@GDGBatna", href: "https://twitter.com/GDGBatna" },
-  { name: "LinkedIn", icon: "linkedin", handle: "gdg-batna", href: "https://linkedin.com/company/gdg-batna" },
-  { name: "YouTube", icon: "youtube", handle: "@gdgbatna", href: "https://youtube.com/@gdgbatna" },
+  { name: "Discord", icon: "message-circle", handle: "43ca3PNSa", href: "https://discord.gg/43ca3PNSa" },
+  { name: "Website", icon: "globe", handle: "gdgc-univ-batna2.dz", href: "https://www.gdgc-univ-batna2.dz/" },
+  { name: "Instagram", icon: "instagram", handle: "@gdgc.batna", href: "https://www.instagram.com/gdgc.batna/" },
+  { name: "LinkedIn", icon: "linkedin", handle: "gdscbatna2", href: "https://www.linkedin.com/company/gdscbatna2" },
+  { name: "TikTok", icon: "tiktok", handle: "@gdgc.batna", href: "https://www.tiktok.com/@gdgc.batna" },
+  { name: "Facebook", icon: "facebook", handle: "GDGC.Batna", href: "https://web.facebook.com/GDGC.Batna?_rdc=1&_rdr#" },
 ];
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
@@ -81,7 +81,7 @@ export default function Footer() {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 21 }}>CHATOOOR</span>
             <span style={{ fontSize: 14.5, lineHeight: 1.55, color: "var(--fg2)" }}>
-              The challenge arena of GDG Batna’s Dev Department. Google Developer Groups on Campus, Univ. Batna 2.
+              The challenge arena of GDGC Batna’s Dev Department. Google Developer Groups on Campus, Univ. Batna 2.
             </span>
           </div>
         </div>
@@ -152,7 +152,7 @@ export default function Footer() {
         }}
       >
         <span>© 2026 GDGC Univ. Batna 2 · Dev Department</span>
-        <span style={{ fontFamily: "var(--fm)" }}>Season 1 · Dec 10 → Jan 10</span>
+        <span style={{ fontFamily: "var(--fm)" }}>Season 1 · Dec 17 → Jan 10</span>
       </div>
     </footer>
   );

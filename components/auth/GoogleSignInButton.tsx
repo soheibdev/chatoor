@@ -41,12 +41,14 @@ declare global {
 }
 
 const GIS_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
+let gisScriptPromise: Promise<void> | null = null;
 
 function loadGisScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.google?.accounts?.id) return Promise.resolve();
+  if (gisScriptPromise) return gisScriptPromise;
 
-  return new Promise((resolve, reject) => {
+  gisScriptPromise = new Promise((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GIS_SCRIPT_SRC}"]`);
     if (existing) {
       if (window.google?.accounts?.id) {
@@ -54,9 +56,14 @@ function loadGisScript(): Promise<void> {
         return;
       }
       existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Failed to load Google Sign-In")), {
-        once: true,
-      });
+      existing.addEventListener(
+        "error",
+        () => {
+          gisScriptPromise = null;
+          reject(new Error("Failed to load Google Sign-In"));
+        },
+        { once: true },
+      );
       return;
     }
 
@@ -65,9 +72,14 @@ function loadGisScript(): Promise<void> {
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Google Sign-In"));
+    script.onerror = () => {
+      gisScriptPromise = null;
+      reject(new Error("Failed to load Google Sign-In"));
+    };
     document.head.appendChild(script);
   });
+
+  return gisScriptPromise;
 }
 
 export function GoogleIcon() {
@@ -94,32 +106,66 @@ export function GoogleIcon() {
 }
 
 interface GoogleSignInButtonProps {
+  onStart?: () => void;
   onCredential: (idToken: string) => Promise<void>;
   onError: (message: string) => void;
   disabled?: boolean;
 }
 
-export function GoogleSignInButton({ onCredential, onError, disabled = false }: GoogleSignInButtonProps) {
+export function GoogleSignInButton({ onStart, onCredential, onError, disabled = false }: GoogleSignInButtonProps) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || "";
-  const buttonContainerRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const onStartRef = useRef(onStart);
   const onCredentialRef = useRef(onCredential);
   const onErrorRef = useRef(onError);
+  const inFlightRef = useRef(false);
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "connecting" | "verifying">("idle");
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
+    onStartRef.current = onStart;
     onCredentialRef.current = onCredential;
     onErrorRef.current = onError;
-  }, [onCredential, onError]);
+  }, [onStart, onCredential, onError]);
 
   const initGoogleButton = useCallback(async () => {
-    if (!clientId || !buttonContainerRef.current) return;
+    if (!clientId || !overlayRef.current) return;
 
     try {
       const [nonce] = await Promise.all([fetchGoogleNonce(), loadGisScript()]);
       const gsi = window.google?.accounts?.id;
-      const container = buttonContainerRef.current;
+      const container = overlayRef.current;
       if (!gsi || !container) return;
+
+      const handleResponse = async (response: GoogleCredentialResponse) => {
+        if (!response.credential) {
+          inFlightRef.current = false;
+          setPhase("idle");
+          onErrorRef.current("Google sign-in was cancelled or returned no credential.");
+          return;
+        }
+        inFlightRef.current = true;
+        setPhase("verifying");
+        try {
+          await onCredentialRef.current(response.credential);
+        } finally {
+          inFlightRef.current = false;
+          setPhase("idle");
+          fetchGoogleNonce()
+            .then((freshNonce) => {
+              window.google?.accounts?.id?.initialize({
+                client_id: clientId,
+                nonce: freshNonce,
+                ux_mode: "popup",
+                auto_select: false,
+                cancel_on_tap_outside: true,
+                callback: handleResponse,
+              });
+            })
+            .catch(() => {});
+        }
+      };
 
       gsi.initialize({
         client_id: clientId,
@@ -127,50 +173,18 @@ export function GoogleSignInButton({ onCredential, onError, disabled = false }: 
         ux_mode: "popup",
         auto_select: false,
         cancel_on_tap_outside: true,
-        callback: async (response) => {
-          if (!response.credential) {
-            onErrorRef.current("Google sign-in was cancelled or returned no credential.");
-            return;
-          }
-          setBusy(true);
-          try {
-            await onCredentialRef.current(response.credential);
-          } finally {
-            setBusy(false);
-            // Refresh nonce for any subsequent attempt
-            fetchGoogleNonce()
-              .then((freshNonce) => {
-                window.google?.accounts?.id?.initialize({
-                  client_id: clientId,
-                  nonce: freshNonce,
-                  ux_mode: "popup",
-                  auto_select: false,
-                  cancel_on_tap_outside: true,
-                  callback: async (nextRes) => {
-                    if (!nextRes.credential) return;
-                    setBusy(true);
-                    try {
-                      await onCredentialRef.current(nextRes.credential);
-                    } finally {
-                      setBusy(false);
-                    }
-                  },
-                });
-              })
-              .catch(() => {});
-          }
-        },
+        callback: handleResponse,
       });
 
       container.innerHTML = "";
-      const width = Math.min(Math.max(container.offsetWidth || 360, 220), 400);
+      const width = Math.min(Math.max(container.parentElement?.offsetWidth || 380, 240), 400);
       gsi.renderButton(container, {
         type: "standard",
         theme: "outline",
         size: "large",
         text: "continue_with",
         shape: "rectangular",
-        logo_alignment: "left",
+        logo_alignment: "center",
         width,
       });
       setReady(true);
@@ -183,74 +197,88 @@ export function GoogleSignInButton({ onCredential, onError, disabled = false }: 
     void initGoogleButton();
   }, [initGoogleButton]);
 
-  if (!clientId) {
-    return (
+  useEffect(() => {
+    if (phase !== "connecting") return;
+    const onFocus = () => {
+      // If user closed the Google popup without signing in, restore button after grace window
+      setTimeout(() => {
+        if (!inFlightRef.current) {
+          setPhase((cur) => (cur === "connecting" ? "idle" : cur));
+        }
+      }, 900);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [phase]);
+
+  const busy = phase !== "idle";
+  const isDisabled = disabled || busy;
+  const label =
+    phase === "connecting"
+      ? "Connecting to Google…"
+      : phase === "verifying"
+        ? "Signing in…"
+        : "Continue with Google";
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClickCapture={() => {
+        if (ready && !isDisabled) {
+          setPhase("connecting");
+          onStartRef.current?.();
+        }
+      }}
+      style={{ position: "relative", width: "100%", height: 50 }}
+    >
       <button
         type="button"
-        className="btn-ghost"
-        disabled={disabled}
-        onClick={() => onError("Google Sign-In is not configured (missing NEXT_PUBLIC_GOOGLE_CLIENT_ID).")}
+        disabled={isDisabled}
+        aria-busy={busy}
+        onClick={() => {
+          if (!clientId) {
+            onError("Google Sign-In is not configured (missing NEXT_PUBLIC_GOOGLE_CLIENT_ID).");
+          } else if (!ready) {
+            onError("Google Sign-In is still initializing. Please try again in a moment.");
+          }
+        }}
         style={{
           width: "100%",
-          height: 44,
-          display: "inline-flex",
+          height: 50,
+          borderRadius: 14,
+          border: `1px solid ${hovered && !isDisabled ? "var(--B)" : "var(--ln2)"}`,
+          background: hovered && !isDisabled ? "var(--s2)" : "var(--bg)",
+          color: "var(--fg)",
+          font: "700 15px var(--fu)",
+          display: "flex",
           alignItems: "center",
           justifyContent: "center",
           gap: 10,
-          fontSize: 14,
-          fontWeight: 500,
+          cursor: isDisabled ? "not-allowed" : "pointer",
+          opacity: isDisabled ? 0.65 : 1,
+          transition: "border-color .15s, background .15s, opacity .15s",
         }}
       >
         <GoogleIcon />
-        Continue with Google
+        <span>{label}</span>
       </button>
-    );
-  }
 
-  return (
-    <div style={{ position: "relative", width: "100%", minHeight: 44 }}>
-      {!ready && (
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled
+      {clientId && (
+        <div
+          ref={overlayRef}
+          aria-hidden="true"
           style={{
-            width: "100%",
-            height: 44,
-            display: "inline-flex",
+            position: "absolute",
+            inset: 0,
+            opacity: 0.001,
+            overflow: "hidden",
+            display: ready ? "flex" : "none",
             alignItems: "center",
             justifyContent: "center",
-            gap: 10,
-            fontSize: 14,
-            fontWeight: 500,
-            opacity: 0.7,
+            pointerEvents: isDisabled ? "none" : "auto",
           }}
-        >
-          <GoogleIcon />
-          Loading Google Sign-In...
-        </button>
-      )}
-      <div
-        ref={buttonContainerRef}
-        style={{
-          width: "100%",
-          display: ready ? "flex" : "none",
-          justifyContent: "center",
-          opacity: disabled || busy ? 0.6 : 1,
-          pointerEvents: disabled || busy ? "none" : "auto",
-        }}
-      />
-      {busy && (
-        <div
-          style={{
-            marginTop: 6,
-            textAlign: "center",
-            fontSize: 12,
-            color: "var(--fg2)",
-          }}
-        >
-          Verifying Google account...
-        </div>
+        />
       )}
     </div>
   );

@@ -174,7 +174,7 @@ function Challenges() {
   const activeCats = (categories ?? []).filter((c) => c.isActive !== false);
   const rings = activeCats.length
     ? activeCats.map((cat) => ring(cat.shortName, cat.icon, cat.slug, cat.colorKey))
-    : [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G"), ring("DEV", "globe", "dev", "Y"), ring("UI/UX", "mouse-pointer-2", "uiux", "B")];
+    : [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G"), ring("DEV", "globe", "dev", "Y"), ring("UI/UX", "mouse-pointer-2", "uiux", "B"), ring("DESIGN", "image", "design", "Y")];
 
   const tab = (id: string, label: string, icon: string, key?: string) => {
     const on = track === id;
@@ -460,7 +460,7 @@ function Challenges() {
                 Try again
               </button>
               <a
-                href="https://discord.gg/gdgbatna"
+                href="https://discord.gg/43ca3PNSa"
                 target="_blank"
                 rel="noopener"
                 style={{ height: 42, padding: "0 16px", borderRadius: 12, border: "1px solid var(--ln2)", color: "var(--fg)", font: "700 14px var(--fu)", display: "flex", alignItems: "center", gap: 7 }}

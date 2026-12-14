@@ -8,7 +8,7 @@ export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | string;
 export type DiffKey = "easy" | "medium" | "hard";
 export type SubStatus = "pending" | "accepted" | "rejected";
 export type QuestState = "new" | "pending" | "accepted" | "rejected" | "unknown";
-export type SubmissionType = "flag" | "github_url" | "figma_url" | "colab_url" | "url" | "code";
+export type SubmissionType = "flag" | "github_url" | "figma_url" | "design_url" | "colab_url" | "url" | "code";
 
 export interface Category {
   id: string;
@@ -81,6 +81,7 @@ export interface Player {
   points: number;
   full_name?: string;
   email?: string;
+  avatarUrl?: string | null;
 }
 
 export interface Tier {
@@ -128,6 +129,7 @@ export const TRACK: Record<
   ai: { label: "AI / ML", short: "AI", icon: "brain", k: "G", field: "link" },
   dev: { label: "Development", short: "DEV", icon: "globe", k: "Y", field: "link" },
   uiux: { label: "UI/UX Design", short: "UI/UX", icon: "mouse-pointer-2", k: "B", field: "link" },
+  design: { label: "Design", short: "DESIGN", icon: "image", k: "Y", field: "link" },
 };
 
 export function trackInfo(type: string, categories?: Category[]) {
@@ -243,7 +245,21 @@ export const TRACK_FILL: Record<string, [string, string]> = {
   ai: ["#188038", "#0D652D"],
   dev: ["#C48F00", "#8A5A00"],
   uiux: ["#1A73E8", "#174EA6"],
+  design: ["#C48F00", "#8A5A00"],
 };
+
+export function detectDesignPlatform(rawUrl: string): "Google Drive" | "Canva" | "Figma" | null {
+  try {
+    const u = new URL(rawUrl.trim());
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (host === "drive.google.com" || host === "docs.google.com") return "Google Drive";
+    if (host === "canva.com" || host.endsWith(".canva.com")) return "Canva";
+    if (host === "figma.com" || host.endsWith(".figma.com")) return "Figma";
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 /** Flag / Figma / GitHub / Colab link validation. */
 export function validate(
@@ -279,6 +295,34 @@ export function validate(
     };
   }
   const host = u.hostname.replace(/^www\./, "");
+  if (type === "design" || submissionType === "design_url") {
+    if (u.protocol !== "https:") {
+      return { ok: false, host: null, msg: "Design Project URL must start with https://." };
+    }
+    if (u.username || u.password) {
+      return { ok: false, host: null, msg: "Design Project URL must not contain credentials." };
+    }
+    const platform = detectDesignPlatform(v);
+    if (!platform) {
+      return {
+        ok: false,
+        host: null,
+        msg: "Please enter a valid HTTPS link from Google Drive, Canva, or Figma.",
+      };
+    }
+    if (!u.pathname || u.pathname === "/") {
+      return {
+        ok: false,
+        host: null,
+        msg: `Please provide a direct ${platform} project or file link.`,
+      };
+    }
+    return {
+      ok: true,
+      host: platform,
+      msg: `Valid ${platform} link. Make sure your link is accessible to reviewers.`,
+    };
+  }
   if (type === "uiux" || submissionType === "figma_url") {
     const isFigma = /^https:\/\/(www\.)?figma\.com\/(design|file|proto|board|slides)\/[A-Za-z0-9]+/i.test(v);
     return {
