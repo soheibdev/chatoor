@@ -11,8 +11,8 @@ import {
   type CreateChallengeInput,
   type EditChallengeInput,
 } from "@/lib/api";
-import { useAdminChallenges } from "@/lib/useData";
-import { DIFF, TRACK, type Challenge, type DiffKey, type TrackKey } from "@/lib/game";
+import { useAdminChallenges, useCategories } from "@/lib/useData";
+import { DIFF, TRACK, normalizeTrackSlug, type Challenge, type DiffKey, type TrackKey } from "@/lib/game";
 import { isSafeUrl } from "@/lib/url";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
@@ -46,6 +46,7 @@ const DIFF_OPTIONS: { key: DiffKey; label: string; pips: number; color: string }
 export default function ChallengesAdminView() {
   const qc = useQueryClient();
   const { data: challenges, isLoading, isError, error, refetch } = useAdminChallenges({ status: "all" });
+  const { data: categories } = useCategories(true);
 
   const [q, setQ] = useState("");
   const [trackFilter, setTrackFilter] = useState<string>("all");
@@ -58,6 +59,7 @@ export default function ChallengesAdminView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Challenge | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Challenge | null>(null);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -69,6 +71,39 @@ export default function ChallengesAdminView() {
 
   const allChallenges = challenges ?? [];
 
+  const categoryTabs = useMemo(() => {
+    const base =
+      categories && categories.length > 0
+        ? categories.map((cat) => ({
+            key: cat.slug,
+            label: cat.name,
+            short: cat.shortName,
+            backendCount: cat.challengeCount,
+          }))
+        : TRACK_OPTIONS.map((t) => ({
+            key: t.key,
+            label: t.label,
+            short: t.key.toUpperCase(),
+            backendCount: undefined as number | undefined,
+          }));
+
+    return base.map((item) => {
+      const targetNorm = normalizeTrackSlug(item.key);
+      const localCount = allChallenges.filter(
+        (c) => normalizeTrackSlug(c.type) === targetNorm,
+      ).length;
+      return {
+        ...item,
+        count:
+          typeof item.backendCount === "number" && allChallenges.length === 0
+            ? item.backendCount
+            : allChallenges.length > 0
+              ? localCount
+              : (item.backendCount ?? 0),
+      };
+    });
+  }, [categories, allChallenges]);
+
   // Statistics
   const totalCount = allChallenges.length;
   const activeCount = allChallenges.filter((c) => c.isActive !== false).length;
@@ -78,8 +113,9 @@ export default function ChallengesAdminView() {
   // Filter & Search
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
+    const filterNorm = normalizeTrackSlug(trackFilter);
     return allChallenges.filter((c) => {
-      const matchTrack = trackFilter === "all" || c.type === trackFilter;
+      const matchTrack = trackFilter === "all" || normalizeTrackSlug(c.type) === filterNorm;
       const matchDiff =
         diffFilter === "all" ||
         c.difficulty === diffFilter ||
@@ -111,12 +147,13 @@ export default function ChallengesAdminView() {
     const nextState = c.isActive === false ? true : false;
     setActionBusy(c.id);
     try {
-      await updateChallenge(c.id, { isActive: nextState });
-      qc.setQueryData<Challenge[]>(["admin-challenges"], (old) =>
-        (old ?? []).map((item) => (item.id === c.id ? { ...item, isActive: nextState } : item))
-      );
+      await updateChallenge(c.id, {
+        isActive: nextState,
+        ...(nextState ? { isArchived: false } : {}),
+      });
       void qc.invalidateQueries({ queryKey: ["admin-challenges"] });
       void qc.invalidateQueries({ queryKey: ["challange"] });
+      void qc.invalidateQueries({ queryKey: ["categories"] });
       showToast({
         icon: nextState ? "circle-check" : "circle-dashed",
         bg: nextState ? "var(--Gs)" : "var(--s2)",
@@ -124,13 +161,14 @@ export default function ChallengesAdminView() {
         title: nextState ? "Challenge activated" : "Challenge deactivated",
         msg: `"${c.title}" is now ${nextState ? "visible to participants" : "hidden from participants"}.`,
       });
-    } catch {
+    } catch (err) {
+      const msg = (err as any)?.response?.data?.message || "Failed to update challenge status.";
       showToast({
         icon: "circle-alert",
         bg: "var(--Rs)",
         fg: "var(--Rt)",
         title: "Action failed",
-        msg: "Failed to update challenge status.",
+        msg: Array.isArray(msg) ? msg.join(" ") : msg,
         error: true,
       });
     } finally {
@@ -138,37 +176,52 @@ export default function ChallengesAdminView() {
     }
   }
 
-  // Handle Safe Delete / Deactivate
+  // Handle Permanent Delete
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
+    setDeleteErr(null);
     setActionBusy(deleteTarget.id);
     try {
-      const res = await deleteChallenge(deleteTarget.id);
-      const wasDeactivated = res.data?.deactivated || !res.data?.deleted;
+      await deleteChallenge(deleteTarget.id);
       void qc.invalidateQueries({ queryKey: ["admin-challenges"] });
       void qc.invalidateQueries({ queryKey: ["challange"] });
+      void qc.invalidateQueries({ queryKey: ["categories"] });
       showToast({
-        icon: wasDeactivated ? "shield-check" : "circle-check",
-        bg: wasDeactivated ? "var(--Ys)" : "var(--Gs)",
-        fg: wasDeactivated ? "var(--Yt)" : "var(--Gt)",
-        title: wasDeactivated ? "Challenge safely archived" : "Challenge removed",
-        msg: wasDeactivated
-          ? `Preserved submission history. "${deleteTarget.title}" has been set to inactive.`
-          : `"${deleteTarget.title}" was permanently deleted.`,
+        icon: "circle-check",
+        bg: "var(--Gs)",
+        fg: "var(--Gt)",
+        title: "Challenge deleted",
+        msg: `"${deleteTarget.title}" was permanently deleted.`,
       });
       setDeleteTarget(null);
-    } catch {
+      setDeleteErr(null);
+    } catch (err) {
+      const raw = (err as any)?.response?.data?.message;
+      const msg = Array.isArray(raw)
+        ? raw.join(" ")
+        : typeof raw === "string" && raw.trim()
+          ? raw
+          : "The server rejected the deletion request.";
+      setDeleteErr(msg);
       showToast({
         icon: "circle-alert",
         bg: "var(--Rs)",
         fg: "var(--Rt)",
-        title: "Deletion failed",
-        msg: "The server rejected the deletion request.",
+        title: "Cannot delete challenge",
+        msg,
         error: true,
       });
     } finally {
       setActionBusy(null);
     }
+  }
+
+  async function handleDeactivateFromModal() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeleteErr(null);
+    await handleToggleActive({ ...target, isActive: true });
+    setDeleteTarget(null);
   }
 
   return (
@@ -321,10 +374,12 @@ export default function ChallengesAdminView() {
               outline: "none",
             }}
           >
-            <option value="all">All Tracks</option>
-            <option value="ps">Problem Solving (PS)</option>
-            <option value="ctf">Cybersecurity (CTF)</option>
-            <option value="ai">AI / ML (AI)</option>
+            <option value="all">All Tracks ({allChallenges.length})</option>
+            {categoryTabs.map((cat) => (
+              <option key={cat.key} value={cat.key}>
+                {cat.label} ({cat.count})
+              </option>
+            ))}
           </select>
         </div>
 
@@ -682,6 +737,7 @@ export default function ChallengesAdminView() {
             setCreateOpen(false);
             void qc.invalidateQueries({ queryKey: ["admin-challenges"] });
             void qc.invalidateQueries({ queryKey: ["challange"] });
+            void qc.invalidateQueries({ queryKey: ["categories"] });
           }}
         />
       )}
@@ -696,14 +752,20 @@ export default function ChallengesAdminView() {
             setEditTarget(null);
             void qc.invalidateQueries({ queryKey: ["admin-challenges"] });
             void qc.invalidateQueries({ queryKey: ["challange"] });
+            void qc.invalidateQueries({ queryKey: ["categories"] });
           }}
         />
       )}
 
-      {/* DELETE / ARCHIVE CONFIRMATION MODAL */}
+      {/* DELETE / DEACTIVATE CONFIRMATION MODAL */}
       {deleteTarget && (
         <div
-          onClick={() => !actionBusy && setDeleteTarget(null)}
+          onClick={() => {
+            if (!actionBusy) {
+              setDeleteTarget(null);
+              setDeleteErr(null);
+            }
+          }}
           style={{
             position: "fixed",
             inset: 0,
@@ -718,7 +780,7 @@ export default function ChallengesAdminView() {
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              width: "min(460px, 100%)",
+              width: "min(480px, 100%)",
               background: "var(--s1)",
               border: "1px solid var(--ln2)",
               borderRadius: 16,
@@ -732,11 +794,11 @@ export default function ChallengesAdminView() {
                 <span style={{ width: 36, height: 36, borderRadius: 10, background: "var(--Rs)", display: "grid", placeItems: "center" }}>
                   <Icon n="circle-alert" s={20} />
                 </span>
-                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--fg)" }}>Delete / Archive Challenge</h3>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--fg)" }}>Delete Challenge</h3>
               </div>
 
               <p style={{ margin: "14px 0 0", fontSize: 13.5, lineHeight: 1.5, color: "var(--fg2)" }}>
-                Are you sure you want to remove <strong>"{deleteTarget.title}"</strong> ({deleteTarget.points} pts)?
+                Are you sure you want to permanently delete <strong>"{deleteTarget.title}"</strong> ({deleteTarget.points} pts)?
               </p>
 
               <div
@@ -752,16 +814,36 @@ export default function ChallengesAdminView() {
                 }}
               >
                 <div style={{ display: "flex", gap: 6, fontWeight: 600, color: "var(--Yt)", marginBottom: 4 }}>
-                  <Icon n="shield" s={14} /> Relational Integrity Protection
+                  <Icon n="shield" s={14} /> Protected Historical Records
                 </div>
-                If participants have already submitted answers for this challenge, it will be automatically <strong>deactivated and archived</strong> instead of hard deleted, protecting tournament scores and submission logs.
+                Challenges with existing submissions, solves, or hint usage history cannot be permanently deleted. Use <strong>Deactivate</strong> to hide them from participants while preserving history.
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 22 }}>
+              {deleteErr && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: 12,
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    background: "var(--Rs)",
+                    color: "var(--Rt)",
+                    fontSize: 13,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {deleteErr}
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 10, marginTop: 22 }}>
                 <button
                   type="button"
                   disabled={actionBusy === deleteTarget.id}
-                  onClick={() => setDeleteTarget(null)}
+                  onClick={() => {
+                    setDeleteTarget(null);
+                    setDeleteErr(null);
+                  }}
                   style={{
                     height: 38,
                     padding: "0 16px",
@@ -775,6 +857,26 @@ export default function ChallengesAdminView() {
                 >
                   Cancel
                 </button>
+                {deleteTarget.isActive !== false && (
+                  <button
+                    type="button"
+                    disabled={actionBusy === deleteTarget.id}
+                    onClick={handleDeactivateFromModal}
+                    style={{
+                      height: 38,
+                      padding: "0 16px",
+                      borderRadius: 9,
+                      border: "1px solid rgba(251,188,4,.45)",
+                      background: "var(--Ys)",
+                      color: "var(--Yt)",
+                      fontWeight: 600,
+                      cursor: actionBusy === deleteTarget.id ? "wait" : "pointer",
+                      fontSize: 13.5,
+                    }}
+                  >
+                    Deactivate Instead
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={actionBusy === deleteTarget.id}
@@ -791,7 +893,7 @@ export default function ChallengesAdminView() {
                     fontSize: 13.5,
                   }}
                 >
-                  {actionBusy === deleteTarget.id ? "Processing…" : "Confirm Deactivation / Deletion"}
+                  {actionBusy === deleteTarget.id ? "Deleting…" : "Delete Permanently"}
                 </button>
               </div>
             </div>

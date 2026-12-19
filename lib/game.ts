@@ -22,6 +22,7 @@ export interface Category {
   isActive: boolean;
   order: number;
   challengeCount?: number;
+  activeChallengeCount?: number;
 }
 
 export interface ChallengeResource {
@@ -132,8 +133,16 @@ export const TRACK: Record<
   design: { label: "Design", short: "DESIGN", icon: "image", k: "Y", field: "link" },
 };
 
+export function normalizeTrackSlug(value?: string | null): string {
+  if (!value) return "";
+  const cleaned = value.trim().toLowerCase().replace(/[\s/_-]+/g, "");
+  if (cleaned === "uiux" || cleaned === "uiuxdesign") return "uiux";
+  return value.trim().toLowerCase();
+}
+
 export function trackInfo(type: string, categories?: Category[]) {
-  const cat = categories?.find((c) => c.slug === type);
+  const norm = normalizeTrackSlug(type);
+  const cat = categories?.find((c) => normalizeTrackSlug(c.slug) === norm);
   if (cat) {
     return {
       label: cat.name,
@@ -143,7 +152,7 @@ export function trackInfo(type: string, categories?: Category[]) {
       field: (cat.defaultSubmissionType === "flag" ? "flag" : "link") as "link" | "flag",
     };
   }
-  return TRACK[type] || { label: type.toUpperCase(), short: type.toUpperCase(), icon: "code-xml", k: "B", field: "link" as const };
+  return TRACK[norm] || TRACK[type] || { label: type.toUpperCase(), short: type.toUpperCase(), icon: "code-xml", k: "B", field: "link" as const };
 }
 
 export const DIFF: Record<DiffKey, { label: string; n: number }> = {
