@@ -1,23 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import {
+  TurnstileClientError,
+  assertTurnstileSiteKey,
+  executeWithTurnstileRetry,
+  type TurnstileErrorCode,
+} from "./turnstile-utils";
 
-export type TurnstileErrorCode =
-  | "TIMEOUT"
-  | "EXPIRED"
-  | "SCRIPT_LOAD"
-  | "FAILED"
-  | "UNAVAILABLE";
-
-export class TurnstileClientError extends Error {
-  readonly code: TurnstileErrorCode;
-
-  constructor(code: TurnstileErrorCode, message: string) {
-    super(message);
-    this.name = "TurnstileClientError";
-    this.code = code;
-  }
-}
+export { TurnstileClientError, assertTurnstileSiteKey, executeWithTurnstileRetry, type TurnstileErrorCode };
 
 interface TurnstileApi {
   render: (
@@ -126,7 +117,8 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 export function useTurnstile() {
-  const siteKey = process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY?.trim() || "";
+  const rawSiteKey = process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY?.trim() || "";
+  const isProd = process.env.NODE_ENV === "production";
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const needsResetRef = useRef(false);
@@ -168,7 +160,8 @@ export function useTurnstile() {
   }, []);
 
   const ensureWidget = useCallback(async (): Promise<string | null> => {
-    if (!siteKey) return null;
+    const validKey = assertTurnstileSiteKey(rawSiteKey, isProd);
+    if (!validKey) return null;
     await loadTurnstileScript();
     if (!window.turnstile || !containerRef.current) {
       throw new TurnstileClientError(
@@ -182,7 +175,7 @@ export function useTurnstile() {
     widgetIdRef.current = null;
 
     const widgetId = window.turnstile.render(containerRef.current, {
-      sitekey: siteKey,
+      sitekey: validKey,
       execution: "execute",
       appearance: "interaction-only",
       callback: (token: string) => {
@@ -228,10 +221,10 @@ export function useTurnstile() {
 
     widgetIdRef.current = widgetId;
     return widgetId;
-  }, [siteKey, setContainerVisible]);
+  }, [rawSiteKey, isProd, setContainerVisible]);
 
   useEffect(() => {
-    if (!siteKey) return;
+    if (!rawSiteKey) return;
     void ensureWidget().catch(() => {});
     return () => {
       if (widgetIdRef.current && window.turnstile) {
@@ -243,11 +236,12 @@ export function useTurnstile() {
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, ensureWidget]);
+  }, [rawSiteKey, ensureWidget]);
 
   const executeOnce = useCallback(
     async (action: string, forceReset: boolean): Promise<string | undefined> => {
-      if (!siteKey) return undefined;
+      const validKey = assertTurnstileSiteKey(rawSiteKey, isProd);
+      if (!validKey) return undefined;
       const widgetId = await ensureWidget();
       if (!widgetId || !window.turnstile) return undefined;
 
@@ -323,23 +317,12 @@ export function useTurnstile() {
         }
       });
     },
-    [siteKey, ensureWidget, setContainerVisible],
+    [rawSiteKey, isProd, ensureWidget, setContainerVisible],
   );
 
   const executeTurnstile = useCallback(
     async (action: string): Promise<string | undefined> => {
-      try {
-        return await executeOnce(action, false);
-      } catch (err) {
-        if (
-          err instanceof TurnstileClientError &&
-          (err.code === "EXPIRED" || err.code === "FAILED" || err.code === "TIMEOUT")
-        ) {
-          // One automatic reset & retry with a fresh token before surfacing an error
-          return executeOnce(action, true);
-        }
-        throw err;
-      }
+      return executeWithTurnstileRetry((forceReset) => executeOnce(action, forceReset));
     },
     [executeOnce],
   );
@@ -363,7 +346,7 @@ export function useTurnstile() {
   );
 
   return {
-    enabled: Boolean(siteKey),
+    enabled: Boolean(rawSiteKey),
     executeTurnstile,
     TurnstileContainer,
   };
