@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { showToast } from "@/components/ui/toast";
+import useIsDesktop from "@/lib/useIsDesktop";
 import {
   createGlobalResource,
   deleteGlobalResource,
@@ -15,6 +16,7 @@ import { useAdminGlobalResources } from "@/lib/useData";
 import { isSafeUrl } from "@/lib/url";
 
 export default function GlobalResourcesAdminView() {
+  const desk = useIsDesktop();
   const qc = useQueryClient();
   const { data: items, isLoading, isError, refetch } = useAdminGlobalResources();
   const [q, setQ] = useState("");
@@ -72,11 +74,42 @@ export default function GlobalResourcesAdminView() {
     }
   }
 
+  const pad = desk ? "28px 36px" : "16px";
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+    <div
+      style={{
+        padding: pad,
+        maxWidth: 1280,
+        margin: "0 auto",
+        width: "100%",
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        gap: 20,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>Global Learning Resources</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span
+              style={{
+                display: "grid",
+                placeItems: "center",
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: "var(--Bs)",
+                color: "var(--Bt)",
+                flex: "none",
+              }}
+            >
+              <Icon n="book-open" s={18} />
+            </span>
+            <h1 style={{ margin: 0, fontSize: desk ? 24 : 20, fontWeight: 700, letterSpacing: "-.02em" }}>
+              Global Learning Resources
+            </h1>
+          </div>
           <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--fg3)" }}>
             Manage the platform-wide learning library (separate from challenge-specific resources).
           </p>
@@ -88,16 +121,17 @@ export default function GlobalResourcesAdminView() {
           }}
           style={{
             height: 40,
-            padding: "0 16px",
+            padding: "0 18px",
             borderRadius: 10,
             border: 0,
             background: "var(--B)",
             color: "#fff",
-            font: "700 13.5px var(--fu)",
+            font: "600 14px var(--fu)",
             display: "inline-flex",
             alignItems: "center",
             gap: 8,
             cursor: "pointer",
+            whiteSpace: "nowrap",
           }}
         >
           <Icon n="plus" s={16} />
@@ -105,17 +139,64 @@ export default function GlobalResourcesAdminView() {
         </button>
       </div>
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search resources..."
-          style={{ flex: "1 1 240px", height: 38, padding: "0 12px", borderRadius: 9, border: "1px solid var(--ln2)", background: "var(--s1)", color: "var(--fg)", fontSize: 13.5 }}
-        />
+      <div
+        style={{
+          background: "var(--s1)",
+          border: "1px solid var(--ln)",
+          borderRadius: 14,
+          padding: "14px 18px",
+          display: "flex",
+          gap: 12,
+          flexWrap: "wrap",
+          alignItems: "center",
+        }}
+      >
+        <div style={{ position: "relative", flex: "1 1 240px" }}>
+          <span
+            style={{
+              position: "absolute",
+              left: 12,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "var(--fg3)",
+              pointerEvents: "none",
+            }}
+          >
+            <Icon n="search" s={15} />
+          </span>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search resources by title, tag, or description…"
+            aria-label="Search global resources"
+            style={{
+              width: "100%",
+              height: 38,
+              padding: "0 12px 0 36px",
+              borderRadius: 9,
+              border: "1px solid var(--ln2)",
+              background: "var(--bg)",
+              color: "var(--fg)",
+              fontSize: 13.5,
+              boxSizing: "border-box",
+              outline: "none",
+            }}
+          />
+        </div>
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          style={{ height: 38, padding: "0 12px", borderRadius: 9, border: "1px solid var(--ln2)", background: "var(--s1)", color: "var(--fg)", fontSize: 13.5 }}
+          aria-label="Filter by category"
+          style={{
+            height: 38,
+            padding: "0 12px",
+            borderRadius: 9,
+            border: "1px solid var(--ln2)",
+            background: "var(--bg)",
+            color: "var(--fg)",
+            fontSize: 13.5,
+            cursor: "pointer",
+          }}
         >
           <option value="all">All Categories</option>
           <option value="web-dev">Web Development</option>
@@ -127,34 +208,71 @@ export default function GlobalResourcesAdminView() {
         </select>
       </div>
 
-      <div style={{ borderRadius: 16, background: "var(--s1)", border: "1px solid var(--ln)", overflow: "hidden" }}>
+      <div style={{ borderRadius: 14, background: "var(--s1)", border: "1px solid var(--ln)", overflow: "hidden" }}>
         {isLoading ? (
-          <div style={{ padding: 24, color: "var(--fg3)" }}>Loading global resources…</div>
+          <div style={{ padding: "36px 24px", textAlign: "center", color: "var(--fg3)", fontSize: 13.5 }}>
+            Loading global resources…
+          </div>
         ) : isError ? (
-          <div style={{ padding: 24, color: "var(--Rt)" }}>
-            Failed to load resources. <button onClick={() => void refetch()}>Retry</button>
+          <div style={{ padding: "36px 24px", textAlign: "center", color: "var(--Rt)", fontSize: 13.5 }}>
+            Failed to load resources.{" "}
+            <button
+              onClick={() => void refetch()}
+              style={{
+                marginLeft: 8,
+                height: 32,
+                padding: "0 12px",
+                borderRadius: 8,
+                border: "1px solid var(--ln2)",
+                background: "var(--s2)",
+                color: "var(--fg)",
+                cursor: "pointer",
+              }}
+            >
+              Retry
+            </button>
           </div>
         ) : list.length === 0 ? (
-          <div style={{ padding: 32, textAlign: "center", color: "var(--fg3)" }}>No global resources match your filters.</div>
+          <div style={{ padding: "44px 24px", textAlign: "center", color: "var(--fg3)" }}>
+            <Icon n="book-open" s={28} />
+            <div style={{ marginTop: 10, fontWeight: 600, fontSize: 15, color: "var(--fg)" }}>
+              No global resources found
+            </div>
+            <p style={{ fontSize: 13, margin: "6px 0 0" }}>
+              No global resources match your current search or category filter.
+            </p>
+          </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+            <table style={{ width: "100%", minWidth: 740, borderCollapse: "collapse", fontSize: 13.5 }}>
               <thead>
-                <tr style={{ background: "var(--bg2)", borderBottom: "1px solid var(--ln)", textAlign: "left", fontSize: 11.5, color: "var(--fg3)" }}>
-                  <th style={{ padding: "12px 16px" }}>TITLE</th>
-                  <th style={{ padding: "12px 16px" }}>CATEGORY / TYPE</th>
-                  <th style={{ padding: "12px 16px" }}>LANG / LEVEL</th>
-                  <th style={{ padding: "12px 16px" }}>STATUS</th>
-                  <th style={{ padding: "12px 16px", textAlign: "right" }}>ACTIONS</th>
+                <tr style={{ background: "var(--s2)", borderBottom: "1px solid var(--ln)", textAlign: "left", fontSize: 12, color: "var(--fg3)", textTransform: "uppercase", letterSpacing: ".04em" }}>
+                  <th style={{ padding: "12px 18px" }}>Title</th>
+                  <th style={{ padding: "12px 16px", width: 170 }}>Category / Type</th>
+                  <th style={{ padding: "12px 16px", width: 140 }}>Lang / Level</th>
+                  <th style={{ padding: "12px 16px", width: 110 }}>Status</th>
+                  <th style={{ padding: "12px 18px", width: 220, textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id} style={{ borderBottom: "1px solid var(--ln)" }}>
-                    <td style={{ padding: "12px 16px", maxWidth: 320 }}>
-                      <div style={{ fontWeight: 700 }}>{r.title}</div>
+                    <td style={{ padding: "13px 18px", maxWidth: 340 }}>
+                      <div style={{ fontWeight: 700, color: "var(--fg)" }}>{r.title}</div>
                       {isSafeUrl(r.url) && (
-                        <a href={r.url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "var(--Bt)", fontFamily: "var(--fm)" }}>
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-block",
+                            marginTop: 2,
+                            fontSize: 12,
+                            color: "var(--Bt)",
+                            fontFamily: "var(--fm)",
+                            wordBreak: "break-all",
+                          }}
+                        >
                           {r.url}
                         </a>
                       )}

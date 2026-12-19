@@ -10,10 +10,11 @@ import {
   type HintUsageSummary,
 } from "@/lib/api";
 import { useAdminChallenges } from "@/lib/useData";
+import useIsDesktop from "@/lib/useIsDesktop";
 
 function formatDateTime(iso: string) {
   try {
-    return new Date(iso).toLocaleString(undefined, {
+    return new Date(iso).toLocaleString("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -25,7 +26,13 @@ function formatDateTime(iso: string) {
   }
 }
 
+function formatDeductedPoints(pts: number) {
+  if (!pts || pts <= 0) return "0 pts";
+  return `−${pts.toLocaleString()} pts`;
+}
+
 export default function HintUsagesView() {
+  const desk = useIsDesktop();
   const { data: challenges } = useAdminChallenges({ status: "all" });
 
   const [search, setSearch] = useState("");
@@ -33,6 +40,8 @@ export default function HintUsagesView() {
   const [challengeId, setChallengeId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [fromFocused, setFromFocused] = useState(false);
+  const [toFocused, setToFocused] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -66,63 +75,121 @@ export default function HintUsagesView() {
   };
 
   const hasFilters = Boolean(search || challengeId || from || to);
+  const pad = desk ? "28px 36px" : "16px";
 
   return (
     <AdminShell title="Hint Usage">
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div
+        style={{
+          padding: pad,
+          maxWidth: 1280,
+          margin: "0 auto",
+          width: "100%",
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+        }}
+      >
+        {/* Header */}
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span
+                style={{
+                  display: "grid",
+                  placeItems: "center",
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  background: "var(--Ys)",
+                  color: "var(--Yt)",
+                  flex: "none",
+                }}
+              >
+                <Icon n="lightbulb" s={18} />
+              </span>
+              <h1 style={{ margin: 0, fontSize: desk ? 24 : 20, fontWeight: 700, letterSpacing: "-.02em" }}>
+                Hint Usage Monitoring
+              </h1>
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: 13.5, color: "var(--fg3)" }}>
+              Read-only audit of permanently unlocked hints and deducted participant points.
+            </p>
+          </div>
+        </div>
+
         {/* Summary cards */}
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-            gap: 12,
+            gridTemplateColumns: desk ? "repeat(3, minmax(0, 1fr))" : "1fr",
+            gap: 14,
           }}
         >
           <div
             style={{
-              padding: "16px 18px",
-              borderRadius: 16,
               background: "var(--s1)",
               border: "1px solid var(--ln)",
+              borderRadius: 14,
+              padding: "16px 18px",
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
             }}
           >
-            <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>
-              TOTAL HINTS UNLOCKED
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: "var(--s2)", display: "grid", placeItems: "center", color: "var(--Bt)", flex: "none" }}>
+              <Icon n="lightbulb" s={20} />
             </div>
-            <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 26, marginTop: 6 }}>
-              {summary.totalUsages.toLocaleString()}
+            <div>
+              <div style={{ fontSize: 12, color: "var(--fg3)", fontWeight: 500 }}>Total Hints Unlocked</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: "var(--fg)", marginTop: 2 }}>
+                {isLoading ? "…" : summary.totalUsages.toLocaleString()}
+              </div>
             </div>
           </div>
 
           <div
             style={{
+              background: "var(--s1)",
+              border: "1px solid var(--ln)",
+              borderRadius: 14,
               padding: "16px 18px",
-              borderRadius: 16,
-              background: "var(--Ys)",
-              border: "1px solid rgba(251,188,4,.35)",
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
             }}
           >
-            <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".06em", color: "var(--Yt)" }}>
-              PERMANENT POINTS DEDUCTED
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: "var(--Ys)", display: "grid", placeItems: "center", color: "var(--Yt)", flex: "none" }}>
+              <Icon n="trophy" s={20} />
             </div>
-            <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 26, marginTop: 6, color: "var(--Yt)" }}>
-              −{summary.totalPointsDeducted.toLocaleString()} pts
+            <div>
+              <div style={{ fontSize: 12, color: "var(--fg3)", fontWeight: 500 }}>Permanent Points Deducted</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: summary.totalPointsDeducted > 0 ? "var(--Yt)" : "var(--fg)", marginTop: 2 }}>
+                {isLoading ? "…" : formatDeductedPoints(summary.totalPointsDeducted)}
+              </div>
             </div>
           </div>
 
           <div
             style={{
-              padding: "16px 18px",
-              borderRadius: 16,
               background: "var(--s1)",
               border: "1px solid var(--ln)",
+              borderRadius: 14,
+              padding: "16px 18px",
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
             }}
           >
-            <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>
-              UNIQUE PARTICIPANTS
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: "var(--s2)", display: "grid", placeItems: "center", color: "var(--Gt)", flex: "none" }}>
+              <Icon n="users" s={20} />
             </div>
-            <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 26, marginTop: 6 }}>
-              {summary.uniqueUsers.toLocaleString()}
+            <div>
+              <div style={{ fontSize: 12, color: "var(--fg3)", fontWeight: 500 }}>Unique Participants</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: "var(--fg)", marginTop: 2 }}>
+                {isLoading ? "…" : summary.uniqueUsers.toLocaleString()}
+              </div>
             </div>
           </div>
         </div>
@@ -130,8 +197,8 @@ export default function HintUsagesView() {
         {/* Filters */}
         <div
           style={{
-            padding: 14,
-            borderRadius: 16,
+            padding: "14px 18px",
+            borderRadius: 14,
             background: "var(--s1)",
             border: "1px solid var(--ln)",
             display: "flex",
@@ -143,8 +210,8 @@ export default function HintUsagesView() {
           <div
             style={{
               flex: "1 1 220px",
-              height: 40,
-              borderRadius: 10,
+              height: 38,
+              borderRadius: 9,
               background: "var(--bg)",
               border: "1px solid var(--ln2)",
               display: "flex",
@@ -153,15 +220,16 @@ export default function HintUsagesView() {
               padding: "0 12px",
             }}
           >
-            <Icon n="search" s={16} style={{ color: "var(--fg3)" }} />
+            <Icon n="search" s={15} style={{ color: "var(--fg3)", flex: "none" }} />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search user or challenge..."
+              placeholder="Search user or challenge…"
               aria-label="Search hint usages"
               style={{
                 flex: 1,
+                minWidth: 0,
                 border: 0,
                 outline: 0,
                 background: "transparent",
@@ -179,14 +247,16 @@ export default function HintUsagesView() {
             }}
             aria-label="Filter by challenge"
             style={{
-              height: 40,
-              borderRadius: 10,
+              height: 38,
+              borderRadius: 9,
               background: "var(--bg)",
               border: "1px solid var(--ln2)",
               color: "var(--fg)",
               padding: "0 12px",
               font: "400 13.5px var(--fu)",
-              maxWidth: 260,
+              flex: "0 1 220px",
+              minWidth: 160,
+              cursor: "pointer",
             }}
           >
             <option value="">All challenges</option>
@@ -198,40 +268,52 @@ export default function HintUsagesView() {
           </select>
 
           <input
-            type="date"
+            type={fromFocused || from ? "date" : "text"}
+            lang="en"
             value={from}
+            placeholder="From (YYYY-MM-DD)"
+            onFocus={() => setFromFocused(true)}
+            onBlur={() => setFromFocused(false)}
             onChange={(e) => {
               setFrom(e.target.value);
               setPage(1);
             }}
             aria-label="From date"
             style={{
-              height: 40,
-              borderRadius: 10,
+              height: 38,
+              width: 155,
+              borderRadius: 9,
               background: "var(--bg)",
               border: "1px solid var(--ln2)",
               color: "var(--fg)",
               padding: "0 10px",
               font: "400 13px var(--fu)",
+              boxSizing: "border-box",
             }}
           />
 
           <input
-            type="date"
+            type={toFocused || to ? "date" : "text"}
+            lang="en"
             value={to}
+            placeholder="To (YYYY-MM-DD)"
+            onFocus={() => setToFocused(true)}
+            onBlur={() => setToFocused(false)}
             onChange={(e) => {
               setTo(e.target.value);
               setPage(1);
             }}
             aria-label="To date"
             style={{
-              height: 40,
-              borderRadius: 10,
+              height: 38,
+              width: 155,
+              borderRadius: 9,
               background: "var(--bg)",
               border: "1px solid var(--ln2)",
               color: "var(--fg)",
               padding: "0 10px",
               font: "400 13px var(--fu)",
+              boxSizing: "border-box",
             }}
           />
 
@@ -247,9 +329,9 @@ export default function HintUsagesView() {
                 setPage(1);
               }}
               style={{
-                height: 40,
+                height: 38,
                 padding: "0 12px",
-                borderRadius: 10,
+                borderRadius: 9,
                 border: "1px solid var(--ln2)",
                 background: "var(--s2)",
                 color: "var(--fg)",
@@ -265,12 +347,12 @@ export default function HintUsagesView() {
             type="button"
             onClick={() => void refetch()}
             style={{
-              height: 40,
-              padding: "0 12px",
-              borderRadius: 10,
+              height: 38,
+              padding: "0 14px",
+              borderRadius: 9,
               border: "1px solid var(--ln2)",
-              background: "transparent",
-              color: "var(--fg2)",
+              background: "var(--bg)",
+              color: "var(--fg)",
               font: "600 13px var(--fu)",
               cursor: "pointer",
               display: "inline-flex",
@@ -286,69 +368,77 @@ export default function HintUsagesView() {
         {/* Table */}
         <div
           style={{
-            borderRadius: 16,
+            borderRadius: 14,
             background: "var(--s1)",
             border: "1px solid var(--ln)",
             overflow: "hidden",
           }}
         >
           {isLoading ? (
-            <div style={{ padding: 28, color: "var(--fg3)", fontSize: 14 }}>
-              Loading hint usage records...
+            <div style={{ padding: "36px 24px", textAlign: "center", color: "var(--fg3)", fontSize: 13.5 }}>
+              Loading hint usage records…
             </div>
           ) : isError ? (
-            <div style={{ padding: 28, color: "var(--Rt)", fontSize: 14 }}>
+            <div style={{ padding: "36px 24px", textAlign: "center", color: "var(--Rt)", fontSize: 13.5 }}>
               Failed to load hint usage records.
             </div>
           ) : rows.length === 0 ? (
-            <div style={{ padding: 32, textAlign: "center", color: "var(--fg3)", fontSize: 14 }}>
-              No hint usage records found.
+            <div style={{ padding: "44px 24px", textAlign: "center", color: "var(--fg3)" }}>
+              <Icon n="lightbulb" s={28} />
+              <div style={{ marginTop: 10, fontWeight: 600, fontSize: 15, color: "var(--fg)" }}>
+                No hint usage records yet
+              </div>
+              <p style={{ fontSize: 13, margin: "6px auto 0", maxWidth: 380 }}>
+                {hasFilters
+                  ? "No hint unlocks match your current search or date filters."
+                  : "Hint unlocks and permanent point deductions will appear here once participants unlock hints."}
+              </p>
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+              <table style={{ width: "100%", minWidth: 740, borderCollapse: "collapse", fontSize: 13.5 }}>
                 <thead>
                   <tr
                     style={{
                       textAlign: "left",
                       borderBottom: "1px solid var(--ln)",
-                      background: "var(--bg2)",
+                      background: "var(--s2)",
                       color: "var(--fg3)",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       textTransform: "uppercase",
-                      letterSpacing: ".05em",
+                      letterSpacing: ".04em",
                     }}
                   >
-                    <th style={{ padding: "12px 16px" }}>User</th>
+                    <th style={{ padding: "12px 18px" }}>User</th>
                     <th style={{ padding: "12px 16px" }}>Challenge</th>
-                    <th style={{ padding: "12px 16px" }}>Hint</th>
-                    <th style={{ padding: "12px 16px" }}>Points Deducted</th>
-                    <th style={{ padding: "12px 16px" }}>Penalty</th>
-                    <th style={{ padding: "12px 16px" }}>Used At</th>
+                    <th style={{ padding: "12px 16px", width: 100 }}>Hint</th>
+                    <th style={{ padding: "12px 16px", width: 150 }}>Points Deducted</th>
+                    <th style={{ padding: "12px 16px", width: 110 }}>Penalty</th>
+                    <th style={{ padding: "12px 18px", width: 180 }}>Used At</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id} style={{ borderBottom: "1px solid var(--ln)" }}>
-                      <td style={{ padding: "12px 16px" }}>
-                        <div style={{ fontWeight: 700 }}>{r.user?.full_name || r.user?.nick_name}</div>
+                      <td style={{ padding: "13px 18px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--fg)" }}>{r.user?.full_name || r.user?.nick_name}</div>
                         <div style={{ fontSize: 12, color: "var(--fg3)" }}>
                           @{r.user?.nick_name} · {r.user?.email}
                         </div>
                       </td>
-                      <td style={{ padding: "12px 16px" }}>
+                      <td style={{ padding: "13px 16px" }}>
                         <div style={{ fontWeight: 600 }}>{r.challenge?.title || "—"}</div>
                         <div style={{ fontSize: 12, color: "var(--fg3)" }}>
                           {(r.challenge?.type || "").toUpperCase()} · {r.challenge?.points ?? 0} pts
                         </div>
                       </td>
-                      <td style={{ padding: "12px 16px", fontFamily: "var(--fm)", fontWeight: 600 }}>
+                      <td style={{ padding: "13px 16px", fontFamily: "var(--fm)", fontWeight: 600 }}>
                         Hint #{r.hintIndex + 1}
                       </td>
-                      <td style={{ padding: "12px 16px", fontFamily: "var(--fd)", fontWeight: 800, color: "var(--Rt)" }}>
-                        −{r.pointsDeducted} pts
+                      <td style={{ padding: "13px 16px", fontFamily: "var(--fd)", fontWeight: 800, color: r.pointsDeducted > 0 ? "var(--Rt)" : "var(--fg2)" }}>
+                        {formatDeductedPoints(r.pointsDeducted)}
                       </td>
-                      <td style={{ padding: "12px 16px" }}>
+                      <td style={{ padding: "13px 16px" }}>
                         <span
                           style={{
                             fontSize: 11,
@@ -362,7 +452,7 @@ export default function HintUsagesView() {
                           PERMANENT
                         </span>
                       </td>
-                      <td style={{ padding: "12px 16px", color: "var(--fg2)", whiteSpace: "nowrap" }}>
+                      <td style={{ padding: "13px 18px", color: "var(--fg2)", whiteSpace: "nowrap" }}>
                         {formatDateTime(r.usedAt)}
                       </td>
                     </tr>
@@ -375,10 +465,11 @@ export default function HintUsagesView() {
           {pagination && pagination.totalPages > 1 ? (
             <div
               style={{
-                padding: "12px 16px",
+                padding: "12px 18px",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                background: "var(--s2)",
                 borderTop: "1px solid var(--ln)",
                 fontSize: 13,
               }}
@@ -392,11 +483,11 @@ export default function HintUsagesView() {
                   disabled={pagination.page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   style={{
-                    height: 34,
+                    height: 32,
                     padding: "0 12px",
                     borderRadius: 8,
                     border: "1px solid var(--ln2)",
-                    background: "transparent",
+                    background: "var(--s1)",
                     color: "var(--fg)",
                     cursor: pagination.page <= 1 ? "not-allowed" : "pointer",
                     opacity: pagination.page <= 1 ? 0.5 : 1,
@@ -409,11 +500,11 @@ export default function HintUsagesView() {
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() => setPage((p) => p + 1)}
                   style={{
-                    height: 34,
+                    height: 32,
                     padding: "0 12px",
                     borderRadius: 8,
                     border: "1px solid var(--ln2)",
-                    background: "transparent",
+                    background: "var(--s1)",
                     color: "var(--fg)",
                     cursor: pagination.page >= pagination.totalPages ? "not-allowed" : "pointer",
                     opacity: pagination.page >= pagination.totalPages ? 0.5 : 1,
