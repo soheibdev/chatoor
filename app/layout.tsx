@@ -14,10 +14,25 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "6
 const plexAr = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "600", "700"], variable: "--font-plex-ar", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "CHATOOOR · GDGC Batna",
+  metadataBase: new URL("https://chatoor.gdgc-univ-batna2.dz"),
+  title: "CHATOOOOOR · GDGC Batna 2",
   description:
-    "The challenge arena of GDGC Batna’s Dev Department. Weekly Problem Solving, Cybersecurity and AI/ML challenges for GDGC Batna members.",
-  icons: { icon: "/assets/gdgc-mark.png" },
+    "CHATOOOOOR is the student challenge and gamification platform by GDGC University of Batna 2.",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
+  icons: {
+    icon: [{ url: "/assets/gdgc-mark.png", type: "image/png" }],
+    apple: [{ url: "/assets/gdgc-mark.png", type: "image/png" }],
+    shortcut: ["/assets/gdgc-mark.png"],
+  },
 };
 
 export const viewport: Viewport = {
@@ -35,6 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&family=Google+Sans+Code:wght@400..700&display=swap"
