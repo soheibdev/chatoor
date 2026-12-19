@@ -32,6 +32,7 @@ interface AuthValue {
     nick_name: string;
     email: string;
     password: string;
+    otp: string;
     avatar?: File | null;
     turnstileToken?: string;
     getLoginTurnstileToken?: () => Promise<string | undefined>;
@@ -119,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       nick_name: string;
       email: string;
       password: string;
+      otp: string;
       avatar?: File | null;
       turnstileToken?: string;
       getLoginTurnstileToken?: () => Promise<string | undefined>;

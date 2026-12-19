@@ -206,11 +206,31 @@ export async function logoutRequest() {
   return data;
 }
 
+export async function requestRegistrationOtp(body: {
+  full_name: string;
+  nick_name: string;
+  email: string;
+  password: string;
+  turnstileToken?: string;
+}) {
+  const { data } = await api.post<
+    ApiEnvelope<{ expiresInSeconds: number; resendCooldownSeconds: number }>
+  >("/participants/register/request-otp", {
+    full_name: body.full_name,
+    nick_name: body.nick_name,
+    email: body.email,
+    password: body.password,
+    turnstileToken: body.turnstileToken,
+  });
+  return data;
+}
+
 export async function registerParticipant(body: {
   full_name: string;
   nick_name: string;
   email: string;
   password: string;
+  otp: string;
   avatar?: File | null;
   turnstileToken?: string;
 }) {
@@ -220,18 +240,20 @@ export async function registerParticipant(body: {
     fd.append("nick_name", body.nick_name);
     fd.append("email", body.email);
     fd.append("password", body.password);
+    fd.append("otp", body.otp);
     if (body.turnstileToken) fd.append("turnstileToken", body.turnstileToken);
     fd.append("avatar", body.avatar);
-    const { data } = await api.post<ApiEnvelope<MeUser>>("/participants", fd, {
+    const { data } = await api.post<ApiEnvelope<MeUser>>("/participants/register/verify-otp", fd, {
       headers: { "Content-Type": "multipart/form-data" },
     });
     return data;
   }
-  const { data } = await api.post<ApiEnvelope<MeUser>>("/participants", {
+  const { data } = await api.post<ApiEnvelope<MeUser>>("/participants/register/verify-otp", {
     full_name: body.full_name,
     nick_name: body.nick_name,
     email: body.email,
     password: body.password,
+    otp: body.otp,
     turnstileToken: body.turnstileToken,
   });
   return data;

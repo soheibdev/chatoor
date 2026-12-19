@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { useAuth } from "@/app/AuthContext";
-import { handleApiError } from "@/lib/api";
+import { handleApiError, requestRegistrationOtp } from "@/lib/api";
 import useIsDesktop from "@/lib/useIsDesktop";
 import AuthFields, { PlayerPreview } from "./AuthFields";
 import { AvatarPicker } from "./AvatarPicker";
 import { ForgotPasswordFlow } from "./ForgotPasswordFlow";
 import { GoogleSignInButton } from "./GoogleSignInButton";
+import { RegistrationOtpStep } from "./RegistrationOtpStep";
 import { useTurnstile } from "./useTurnstile";
 import { PERKS_IN, PERKS_UP, useAuthForm } from "./useAuthForm";
 
@@ -48,6 +49,11 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   const errRef = useRef<HTMLDivElement>(null);
   const [done, setDone] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpMeta, setOtpMeta] = useState<{ expiresInSeconds: number; resendCooldownSeconds: number }>({
+    expiresInSeconds: 300,
+    resendCooldownSeconds: 60,
+  });
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
@@ -101,18 +107,19 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
     try {
       if (reg) {
         const regTurnstile = await executeTurnstile("register");
-        await register({
+        const otpRes = await requestRegistrationOtp({
           full_name: form.value.full.trim(),
           nick_name: form.value.nick.trim(),
           email: form.value.email.trim(),
           password: form.value.pw,
-          avatar: avatarFile,
           turnstileToken: regTurnstile,
-          getLoginTurnstileToken: () => executeTurnstile("login"),
         });
-        setDone(true);
-        form.setPhase("success");
-        setTimeout(() => router.replace(callbackUrl), 1500);
+        setOtpMeta({
+          expiresInSeconds: otpRes.data?.expiresInSeconds ?? 300,
+          resendCooldownSeconds: otpRes.data?.resendCooldownSeconds ?? 60,
+        });
+        form.setPhase("idle");
+        setOtpStep(true);
       } else {
         const turnstileToken = await executeTurnstile("login");
         await login(form.value.email.trim(), form.value.pw, turnstileToken);
@@ -120,11 +127,43 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
         // the redirect effect above takes over once `user` lands
       }
     } catch (err) {
+      const e = handleApiError(err);
+      const axiosErr = err as { response?: { data?: { message?: string } } };
+      const rawServerMsg = axiosErr?.response?.data?.message;
+      const serverMsg = Array.isArray(rawServerMsg) ? rawServerMsg.join(" ") : rawServerMsg;
+      form.setPhase("idle");
+      form.setErr({ t: e.t, m: serverMsg || e.m });
+      form.bump();
+      if (reg && e.status === 409) form.setTaken(form.value.nick.trim());
+      setTimeout(() => errRef.current?.focus(), 30);
+    }
+  }
+
+  async function handleVerifyRegistrationOtp(otp: string) {
+    if (form.phase !== "idle") return;
+    form.setPhase("loading");
+    form.setErr(null);
+    try {
+      const regTurnstile = await executeTurnstile("register");
+      await register({
+        full_name: form.value.full.trim(),
+        nick_name: form.value.nick.trim(),
+        email: form.value.email.trim(),
+        password: form.value.pw,
+        otp,
+        avatar: avatarFile,
+        turnstileToken: regTurnstile,
+        getLoginTurnstileToken: () => executeTurnstile("login"),
+      });
+      setDone(true);
+      form.setPhase("success");
+      setTimeout(() => router.replace(callbackUrl), 1500);
+    } catch (err) {
       const axiosErr = err as {
         accountCreated?: boolean;
         response?: { status?: number; data?: { message?: string } };
       };
-      if (reg && axiosErr?.accountCreated) {
+      if (axiosErr?.accountCreated) {
         form.setPhase("idle");
         try {
           window.sessionStorage.setItem(
@@ -143,8 +182,33 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
       form.setPhase("idle");
       form.setErr({ t: e.t, m: serverMsg || e.m });
       form.bump();
-      if (reg && e.status === 409) form.setTaken(form.value.nick.trim());
+      if (e.status === 409) {
+        form.setTaken(form.value.nick.trim());
+        setOtpStep(false);
+      }
       setTimeout(() => errRef.current?.focus(), 30);
+    }
+  }
+
+  async function handleResendRegistrationOtp() {
+    form.setErr(null);
+    try {
+      const regTurnstile = await executeTurnstile("register");
+      const otpRes = await requestRegistrationOtp({
+        full_name: form.value.full.trim(),
+        nick_name: form.value.nick.trim(),
+        email: form.value.email.trim(),
+        password: form.value.pw,
+        turnstileToken: regTurnstile,
+      });
+      return otpRes.data;
+    } catch (err) {
+      const e = handleApiError(err);
+      const rawServerMsg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const serverMsg = Array.isArray(rawServerMsg) ? rawServerMsg.join(" ") : rawServerMsg;
+      form.setErr({ t: e.t, m: serverMsg || e.m });
+      form.bump();
+      throw err;
     }
   }
 
@@ -396,7 +460,20 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
                 </div>
               ) : null}
 
-              {forgotMode && !reg ? (
+              {reg && otpStep ? (
+                <RegistrationOtpStep
+                  email={form.value.email.trim()}
+                  busy={busy}
+                  expiresInSeconds={otpMeta.expiresInSeconds}
+                  resendCooldownSeconds={otpMeta.resendCooldownSeconds}
+                  onVerify={handleVerifyRegistrationOtp}
+                  onResend={handleResendRegistrationOtp}
+                  onBack={() => {
+                    setOtpStep(false);
+                    form.setErr(null);
+                  }}
+                />
+              ) : forgotMode && !reg ? (
                 <ForgotPasswordFlow
                   initialEmail={form.value.email}
                   executeTurnstile={executeTurnstile}

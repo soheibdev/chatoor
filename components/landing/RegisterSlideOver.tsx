@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/Icon";
 import AuthFields, { PlayerPreview } from "@/components/auth/AuthFields";
+import { RegistrationOtpStep } from "@/components/auth/RegistrationOtpStep";
 import { useAuthForm } from "@/components/auth/useAuthForm";
+import { TurnstileClientError, useTurnstile } from "@/components/auth/useTurnstile";
 import { useAuth } from "@/app/AuthContext";
-import { handleApiError } from "@/lib/api";
+import { handleApiError, requestRegistrationOtp } from "@/lib/api";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
 
@@ -19,9 +21,17 @@ export default function RegisterSlideOver({ open, onClose }: { open: boolean; on
   const router = useRouter();
   const { register } = useAuth();
   const form = useAuthForm("register");
+  const { executeTurnstile, TurnstileContainer } = useTurnstile();
   const [sheet, setSheet] = useState(false);
+  const [otpStep, setOtpStep] = useState<{ expiresInSeconds: number; resendCooldownSeconds: number } | null>(null);
   const panel = useRef<HTMLElement>(null);
   const errRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setOtpStep(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     const read = () => setSheet(window.innerWidth < 768);
@@ -76,21 +86,99 @@ export default function RegisterSlideOver({ open, onClose }: { open: boolean; on
       return;
     }
     form.setPhase("loading");
+    form.setErr(null);
     try {
-      await register({
+      const turnstileToken = await executeTurnstile("register");
+      const res = await requestRegistrationOtp({
         full_name: form.value.full.trim(),
         nick_name: form.value.nick.trim(),
         email: form.value.email.trim(),
         password: form.value.pw,
+        turnstileToken,
       });
-      form.setPhase("success");
-      setTimeout(() => router.push("/challenges"), 1500);
+      form.setPhase("idle");
+      setOtpStep({
+        expiresInSeconds: res.data?.expiresInSeconds || 300,
+        resendCooldownSeconds: res.data?.resendCooldownSeconds || 60,
+      });
     } catch (err) {
+      if (err instanceof TurnstileClientError) {
+        form.setPhase("idle");
+        form.setErr({ t: "Security verification failed.", m: err.message });
+        form.bump();
+        setTimeout(() => errRef.current?.focus(), 30);
+        return;
+      }
       const e2 = handleApiError(err);
       form.setPhase("idle");
       form.setErr({ t: e2.t, m: e2.m });
       form.bump();
       if (e2.status === 409) form.setTaken(form.value.nick.trim());
+      setTimeout(() => errRef.current?.focus(), 30);
+    }
+  }
+
+  async function handleVerifyOtp(otp: string) {
+    if (form.phase !== "idle") return;
+    form.setPhase("loading");
+    form.setErr(null);
+    try {
+      const turnstileToken = await executeTurnstile("register");
+      await register({
+        full_name: form.value.full.trim(),
+        nick_name: form.value.nick.trim(),
+        email: form.value.email.trim(),
+        password: form.value.pw,
+        otp,
+        turnstileToken,
+        getLoginTurnstileToken: () => executeTurnstile("login"),
+      });
+      setOtpStep(null);
+      form.setPhase("success");
+      setTimeout(() => router.push("/challenges"), 1500);
+    } catch (err) {
+      if (err instanceof TurnstileClientError) {
+        form.setPhase("idle");
+        form.setErr({ t: "Security verification failed.", m: err.message });
+        form.bump();
+        setTimeout(() => errRef.current?.focus(), 30);
+        return;
+      }
+      const e2 = handleApiError(err);
+      form.setPhase("idle");
+      form.setErr({ t: e2.t, m: e2.m });
+      form.bump();
+      if (e2.status === 409) {
+        setOtpStep(null);
+        form.setTaken(form.value.nick.trim());
+      }
+      setTimeout(() => errRef.current?.focus(), 30);
+    }
+  }
+
+  async function handleResendOtp() {
+    form.setErr(null);
+    try {
+      const turnstileToken = await executeTurnstile("register");
+      const res = await requestRegistrationOtp({
+        full_name: form.value.full.trim(),
+        nick_name: form.value.nick.trim(),
+        email: form.value.email.trim(),
+        password: form.value.pw,
+        turnstileToken,
+      });
+      return {
+        expiresInSeconds: res.data?.expiresInSeconds || 300,
+        resendCooldownSeconds: res.data?.resendCooldownSeconds || 60,
+      };
+    } catch (err) {
+      if (err instanceof TurnstileClientError) {
+        form.setErr({ t: "Security verification failed.", m: err.message });
+      } else {
+        const e2 = handleApiError(err);
+        form.setErr({ t: e2.t, m: e2.m });
+      }
+      form.bump();
       setTimeout(() => errRef.current?.focus(), 30);
     }
   }
@@ -258,66 +346,87 @@ export default function RegisterSlideOver({ open, onClose }: { open: boolean; on
               </div>
             ) : null}
 
-            <form
-              id="reg-slideover-form"
-              onSubmit={onSubmit}
-              noValidate
-              style={{
-                padding: "20px 28px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 16,
-                flex: 1,
-                overflow: "auto",
-                animation: form.shake ? `ymShake${form.shake % 2 ? "A" : "B"} .28s` : "none",
-              }}
-            >
-              <AuthFields form={form} height={48} />
-            </form>
-
-            <div style={{ padding: "20px 28px 28px", borderTop: "1px solid var(--ln)", display: "flex", flexDirection: "column", gap: 14 }}>
-              <button
-                type="submit"
-                form="reg-slideover-form"
-                aria-busy={busy}
-                className="ym-press"
-                style={{
-                  height: 54,
-                  border: 0,
-                  borderRadius: 14,
-                  background: "var(--btn)",
-                  boxShadow: "0 4px 0 var(--btnd)",
-                  color: "#fff",
-                  font: "700 17px var(--fu)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  cursor: "pointer",
-                  opacity: busy ? 0.85 : 1,
-                  ["--base" as string]: "var(--btnd)",
-                }}
-              >
-                <span style={{ display: "flex", animation: busy ? "ymSpin .8s linear infinite" : "none" }}>
-                  <Icon n={busy ? "loader-circle" : "rocket"} s={19} />
-                </span>
-                {busy ? "Creating your player…" : "Start my coding journey"}
-              </button>
-              <span style={{ textAlign: "center", fontSize: 14, color: "var(--fg2)" }}>
-                Already a member?{" "}
-                <a
-                  href="/login"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onClose();
-                    router.push("/login");
+            {otpStep ? (
+              <div style={{ padding: "20px 28px", flex: 1, overflow: "auto" }}>
+                <RegistrationOtpStep
+                  email={form.value.email.trim()}
+                  busy={busy}
+                  expiresInSeconds={otpStep.expiresInSeconds}
+                  resendCooldownSeconds={otpStep.resendCooldownSeconds}
+                  onVerify={handleVerifyOtp}
+                  onResend={handleResendOtp}
+                  onBack={() => {
+                    setOtpStep(null);
+                    form.setErr(null);
                   }}
-                  style={{ color: "var(--Bt)", fontWeight: 700 }}
+                />
+                <TurnstileContainer />
+              </div>
+            ) : (
+              <>
+                <form
+                  id="reg-slideover-form"
+                  onSubmit={onSubmit}
+                  noValidate
+                  style={{
+                    padding: "20px 28px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 16,
+                    flex: 1,
+                    overflow: "auto",
+                    animation: form.shake ? `ymShake${form.shake % 2 ? "A" : "B"} .28s` : "none",
+                  }}
                 >
-                  Log in
-                </a>
-              </span>
-            </div>
+                  <AuthFields form={form} height={48} />
+                  <TurnstileContainer />
+                </form>
+
+                <div style={{ padding: "20px 28px 28px", borderTop: "1px solid var(--ln)", display: "flex", flexDirection: "column", gap: 14 }}>
+                  <button
+                    type="submit"
+                    form="reg-slideover-form"
+                    aria-busy={busy}
+                    className="ym-press"
+                    style={{
+                      height: 54,
+                      border: 0,
+                      borderRadius: 14,
+                      background: "var(--btn)",
+                      boxShadow: "0 4px 0 var(--btnd)",
+                      color: "#fff",
+                      font: "700 17px var(--fu)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 10,
+                      cursor: "pointer",
+                      opacity: busy ? 0.85 : 1,
+                      ["--base" as string]: "var(--btnd)",
+                    }}
+                  >
+                    <span style={{ display: "flex", animation: busy ? "ymSpin .8s linear infinite" : "none" }}>
+                      <Icon n={busy ? "loader-circle" : "rocket"} s={19} />
+                    </span>
+                    {busy ? "Sending verification code…" : "Start my coding journey"}
+                  </button>
+                  <span style={{ textAlign: "center", fontSize: 14, color: "var(--fg2)" }}>
+                    Already a member?{" "}
+                    <a
+                      href="/login"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onClose();
+                        router.push("/login");
+                      }}
+                      style={{ color: "var(--Bt)", fontWeight: 700 }}
+                    >
+                      Log in
+                    </a>
+                  </span>
+                </div>
+              </>
+            )}
           </>
         )}
       </aside>
