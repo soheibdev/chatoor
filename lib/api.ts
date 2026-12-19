@@ -144,6 +144,62 @@ export async function fetchMe() {
   return data.data;
 }
 
+export interface UserProfile {
+  id: string;
+  full_name: string;
+  nick_name: string;
+  email: string;
+  role: string;
+  avatarUrl: string | null;
+  points: number;
+  rank: number | null;
+  totalParticipants: number;
+  solvedCount: number;
+  hasPassword: boolean;
+  authProvider: string;
+  googleLinked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchMyProfile() {
+  const { data } = await api.get<ApiEnvelope<UserProfile>>("/users/me");
+  return data.data;
+}
+
+export async function updateMyProfile(body: { nick_name?: string; full_name?: string }) {
+  const { data } = await api.patch<ApiEnvelope<UserProfile>>("/users/me", body);
+  return data;
+}
+
+export async function updateMyAvatar(file: File) {
+  const fd = new FormData();
+  fd.append("avatar", file);
+  const { data } = await api.put<ApiEnvelope<UserProfile>>("/users/me/avatar", fd, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function removeMyAvatar() {
+  const { data } = await api.delete<ApiEnvelope<UserProfile>>("/users/me/avatar");
+  return data;
+}
+
+export async function changeMyPassword(body: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}) {
+  const { data } = await api.put<ApiEnvelope<UserProfile>>("/users/me/password", body);
+  return data;
+}
+
+export async function setMyPassword(body: { newPassword: string; confirmPassword: string }) {
+  const { data } = await api.post<ApiEnvelope<UserProfile>>("/users/me/set-password", body);
+  return data;
+}
+
 export async function logoutRequest() {
   const { data } = await api.post<ApiEnvelope<unknown>>("/auth/logout", {});
   return data;

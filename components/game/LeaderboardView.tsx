@@ -110,7 +110,9 @@ function Leaderboard() {
 
   const lq = lbq.trim().toLowerCase();
   const rankMap = new Map(sorted.map((p, i) => [p.id, i + 1]));
-  let list = sorted.filter((p) => !lq || p.nick_name.toLowerCase().includes(lq));
+  let list = sorted.filter(
+    (p) => !lq || p.nick_name.toLowerCase().includes(lq) || (p.full_name ?? "").toLowerCase().includes(lq),
+  );
   if (sort === "asc") list = [...list].reverse();
 
   const rows = list.map((p) => {
@@ -118,11 +120,13 @@ function Leaderboard() {
     const isMe = p.id === myId;
     const top10 = rank <= 10;
     const tier = tierFor(p.points);
+    const displayName = p.full_name?.trim() || p.nick_name;
     return {
-      ...av(p.nick_name),
+      ...av(displayName),
       id: p.id,
       rank,
       nick: p.nick_name,
+      displayName,
       avatarUrl: p.avatarUrl ?? null,
       me: isMe,
       showTop: desk && top10 && rank > 3,
@@ -153,10 +157,12 @@ function Leaderboard() {
 
   const podium = P.map((o) => {
     const p = sorted[o.i];
+    const displayName = p?.full_name?.trim() || p?.nick_name || "";
     return {
       ...o,
-      ...av(p?.nick_name ?? ""),
+      ...av(displayName),
       nick: p?.nick_name ?? "",
+      displayName,
       avatarUrl: p?.avatarUrl ?? null,
       pts: (p?.points ?? 0).toLocaleString(),
       rank: o.i + 1,
@@ -378,8 +384,13 @@ function Leaderboard() {
                     <AvatarContent avatarUrl={p.avatarUrl} ini={p.ini} alt={p.nick} />
                   </span>
                   <b style={{ fontSize: p.nFs, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: 4 }}>
-                    {p.nick}
+                    {p.displayName}
                   </b>
+                  {p.nick && p.displayName !== p.nick ? (
+                    <span style={{ fontSize: 11.5, color: "var(--fg3)", maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      @{p.nick}
+                    </span>
+                  ) : null}
                   <span style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: p.ptFs, color: p.ptC }}>{p.pts}</span>
                   <div
                     style={{
@@ -429,7 +440,7 @@ function Leaderboard() {
                   aria-label="Search players"
                   value={lbq}
                   onChange={(e) => setLbq(e.target.value)}
-                  placeholder="Search players by nickname"
+                  placeholder="Search players by name or username"
                   style={{ flex: 1, minWidth: 0, height: "100%", border: 0, outline: 0, background: "transparent", color: "var(--fg)", font: "400 15px var(--fu)" }}
                 />
                 {lbq ? (
@@ -506,7 +517,12 @@ function Leaderboard() {
                   </span>
                   <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden" }}>
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{hi(r.nick)}</span>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{hi(r.displayName)}</span>
+                      {r.displayName !== r.nick ? (
+                        <span style={{ fontSize: 12.5, fontWeight: 500, color: "var(--fg3)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                          @{hi(r.nick)}
+                        </span>
+                      ) : null}
                       {r.me ? (
                         <span style={{ fontSize: 10.5, fontWeight: 800, padding: "3px 7px", borderRadius: 6, background: "var(--btn)", color: "#fff" }}>
                           YOU

@@ -365,6 +365,15 @@ export default function Navbar({ mode, active }: { mode: NavMode; active: string
                   </div>
                   <div style={{ padding: 6 }}>
                     <a
+                      href="/profile"
+                      role="menuitem"
+                      onClick={go("/profile")}
+                      style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 10px", borderRadius: 10, fontSize: 14 }}
+                    >
+                      <Icon n="user" s={16} />
+                      Profile & Settings
+                    </a>
+                    <a
                       href="#"
                       role="menuitem"
                       onClick={(e) => {
@@ -738,6 +747,16 @@ export default function Navbar({ mode, active }: { mode: NavMode; active: string
                   </div>
                 </div>
                 <div style={{ borderTop: "1px solid var(--ln)", padding: 6 }}>
+                  <a
+                    href="/profile"
+                    role="menuitem"
+                    onClick={go("/profile")}
+                    className="ym-menuitem"
+                    style={{ display: "flex", alignItems: "center", gap: 10, height: 40, padding: "0 12px", borderRadius: 10, fontSize: 14, color: "var(--fg)" }}
+                  >
+                    <Icon n="user" s={16} />
+                    Profile & Settings
+                  </a>
                   <a
                     href="/challenges"
                     role="menuitem"
