@@ -16,6 +16,22 @@ import { PERKS_IN, PERKS_UP, useAuthForm } from "./useAuthForm";
 
 const COLS = ["var(--B)", "var(--R)", "var(--Y)", "var(--G)"];
 
+const POST_REG_KEY = "ym:post_reg_notice";
+
+function getSafeCallbackUrl(raw: string | null): string {
+  if (!raw) return "/challenges";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    /[\r\n]/.test(trimmed)
+  ) {
+    return "/challenges";
+  }
+  return trimmed;
+}
+
 const GATE_NAMES: Record<string, string> = {
   "/challenges": "Challenges",
   "/leaderboard": "the Leaderboard",
@@ -39,13 +55,35 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   const turnstileStartedAtRef = useRef<number>(0);
   const googleStartRef = useRef<number | null>(null);
 
-  const callbackUrl = params.get("callbackUrl") || "/challenges";
+  const callbackUrl = getSafeCallbackUrl(params.get("callbackUrl"));
   const gate = !reg && GATE_NAMES[callbackUrl] ? GATE_NAMES[callbackUrl] : null;
 
   // Already-authenticated users are redirected away.
   useEffect(() => {
     if (user && !done) router.replace(callbackUrl);
   }, [user, done, callbackUrl, router]);
+
+  // If redirected from registration after account creation when auto-login failed, read email from sessionStorage & show notice.
+  useEffect(() => {
+    if (reg) return;
+    if (params.get("registered") === "1") {
+      setResetNotice("Your account was created! Please sign in to continue.");
+      try {
+        const raw = window.sessionStorage.getItem(POST_REG_KEY);
+        window.sessionStorage.removeItem(POST_REG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { email?: string; ts?: number };
+          const fresh = typeof parsed.ts === "number" && Date.now() - parsed.ts < 5 * 60 * 1000;
+          if (fresh && typeof parsed.email === "string" && parsed.email.trim() && !form.value.email) {
+            form.set.email(parsed.email.trim());
+          }
+        }
+      } catch {
+        /* ignore sessionStorage errors */
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reg, params]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -83,13 +121,27 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
       }
     } catch (err) {
       const axiosErr = err as {
+        accountCreated?: boolean;
         response?: { status?: number; data?: { message?: string } };
       };
+      if (reg && axiosErr?.accountCreated) {
+        form.setPhase("idle");
+        try {
+          window.sessionStorage.setItem(
+            POST_REG_KEY,
+            JSON.stringify({ email: form.value.email.trim(), ts: Date.now() }),
+          );
+        } catch {
+          /* ignore sessionStorage errors */
+        }
+        router.replace(`/login?registered=1&callbackUrl=${encodeURIComponent(callbackUrl)}`);
+        return;
+      }
       const e = handleApiError(err);
-      const serverMsg = axiosErr?.response?.data?.message;
-      const clientMsg = !axiosErr?.response && err instanceof Error ? err.message : null;
+      const rawServerMsg = axiosErr?.response?.data?.message;
+      const serverMsg = Array.isArray(rawServerMsg) ? rawServerMsg.join(" ") : rawServerMsg;
       form.setPhase("idle");
-      form.setErr({ t: e.t, m: serverMsg || clientMsg || e.m });
+      form.setErr({ t: e.t, m: serverMsg || e.m });
       form.bump();
       if (reg && e.status === 409) form.setTaken(form.value.nick.trim());
       setTimeout(() => errRef.current?.focus(), 30);

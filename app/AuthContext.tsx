@@ -123,8 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       turnstileToken?: string;
       getLoginTurnstileToken?: () => Promise<string | undefined>;
     }) => {
+      let accountCreated = false;
       try {
         await API.registerParticipant(body);
+        accountCreated = true;
         const loginTurnstileToken = body.getLoginTurnstileToken
           ? await body.getLoginTurnstileToken()
           : undefined;
@@ -146,6 +148,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(u);
           setOffline(true);
           return u;
+        }
+        if (accountCreated && err && typeof err === "object") {
+          (err as any).accountCreated = true;
         }
         throw err;
       }

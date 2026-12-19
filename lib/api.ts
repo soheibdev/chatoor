@@ -7,6 +7,7 @@
  * lib/useData.ts fall back to the design's sample content so every screen renders.
  */
 import axios from "axios";
+import { TurnstileClientError } from "@/components/auth/useTurnstile";
 import type { Category, Challenge, ChallengeResource, Player, SubmissionType } from "./game";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "https://apidevchallenge.gdgbatna.com/";
@@ -608,16 +609,44 @@ export async function fetchAdminHintUsages(params: {
 
 /* ---------------- errors ---------------- */
 
-/** Maps axios failures onto the copy the design shows. 409 reads "conflict", not "onflict". */
+/** Maps axios and Turnstile failures onto clear user-facing error titles and messages. */
 export function handleApiError(err: unknown): { t: string; m: string; status?: number } {
+  if (err instanceof TurnstileClientError) {
+    if (err.code === "TIMEOUT") {
+      return { t: "Security verification timed out.", m: err.message };
+    }
+    if (err.code === "EXPIRED") {
+      return { t: "Security verification expired.", m: err.message };
+    }
+    if (err.code === "SCRIPT_LOAD" || err.code === "UNAVAILABLE") {
+      return { t: "Security check unavailable.", m: err.message };
+    }
+    return { t: "Security verification failed.", m: err.message };
+  }
+
   const e = err as { response?: { status?: number; data?: { message?: string } }; message?: string };
   const status = e?.response?.status;
-  const server = e?.response?.data?.message;
-  if (status === 400) return { t: "Check your details.", m: server || "Something in the form isn’t right.", status };
+  const rawServer = e?.response?.data?.message;
+  const server = Array.isArray(rawServer) ? rawServer.join(" ") : rawServer;
+
+  if (status === 400) {
+    if (server && /security verification/i.test(server)) {
+      return { t: "Security verification required.", m: server, status };
+    }
+    return { t: "Check your details.", m: server || "Something in the form isn’t right.", status };
+  }
   if (status === 401) return { t: "Wrong email or password.", m: "Check both and try again.", status };
-  if (status === 403) return { t: "Not allowed.", m: server || "Your account can’t do that.", status };
+  if (status === 403) {
+    if (server && /security verification/i.test(server)) {
+      return { t: "Security verification failed.", m: server, status };
+    }
+    return { t: "Not allowed.", m: server || "Your account can’t do that.", status };
+  }
   if (status === 404) return { t: "Not found.", m: server || "That resource no longer exists.", status };
   if (status === 409) return { t: "Nickname already taken.", m: "Pick another one and try again.", status };
+  if (status === 503) {
+    return { t: "Service temporarily unavailable.", m: server || "Please try again in a moment.", status };
+  }
   if (status && status >= 500) return { t: "The server stumbled.", m: "Try again in a moment.", status };
   return { t: "Couldn’t reach the arena.", m: server || "Check your connection and try again.", status };
 }
