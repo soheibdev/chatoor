@@ -88,6 +88,7 @@ export default function AdminShell({ title, children }: { title: string; childre
     { href: "/dashboard/users", label: "Participants", icon: "users", count: participants?.length, pending: false },
     { href: "/dashboard/submissions", label: "Submissions", icon: "inbox", count: pendingN, pending: true },
     { href: "/dashboard/challenges", label: "Challenges", icon: "swords", count: challenges?.length, pending: false },
+    { href: "/dashboard/hint-usages", label: "Hint Usage", icon: "lightbulb", count: undefined, pending: false },
     { href: "/dashboard/resources", label: "Resources", icon: "book-open", count: undefined, pending: false },
     ...(isManager ? [{ href: "/dashboard/audit-logs", label: "Audit Logs", icon: "shield-check", count: undefined, pending: false }] : []),
   ];

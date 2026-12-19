@@ -67,7 +67,7 @@ export interface Challenge {
   evaluationCriteria?: string[];
   categorySpecificData?: Record<string, any>;
   deadline?: string | null;
-  hints?: { cost: number; text?: string; content?: string; isOpen?: boolean }[];
+  hints?: { id?: string; index?: number; cost: number; text?: string; content?: string; isOpen?: boolean }[];
   submissions?: Submission[] | null;
   isActive?: boolean;
   isArchived?: boolean;

@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Icon from "@/components/ui/Icon";
-import { T } from "@/components/ui/toast";
-import { postSubmission, handleApiError } from "@/lib/api";
+import { T, showToast } from "@/components/ui/toast";
+import { postSubmission, handleApiError, revealChallengeHint } from "@/lib/api";
 import {
   DIFF, TRACK_FILL, rel, stateOf, trackInfo, validate,
   type Challenge, type Submission,
 } from "@/lib/game";
 import useIsDesktop from "@/lib/useIsDesktop";
+import { usePlayer } from "@/lib/usePlayer";
 import { shouldFallback } from "@/lib/sample";
 import { isSafeUrl } from "@/lib/url";
 
@@ -31,6 +33,8 @@ export default function SubmissionModal({
   onSubmitted: (c: Challenge, value: string) => void;
 }) {
   const desk = useIsDesktop();
+  const qc = useQueryClient();
+  const { points: myPoints } = usePlayer();
   const [input, setInput] = useState("");
   const [explanation, setExplanation] = useState("");
   const [portfolioLink, setPortfolioLink] = useState("");
@@ -38,6 +42,9 @@ export default function SubmissionModal({
   const [phase, setPhase] = useState<"idle" | "loading" | "success">("idle");
   const [copied, setCopied] = useState(false);
   const [hints, setHints] = useState<Record<string, boolean>>({});
+  const [revealedText, setRevealedText] = useState<Record<string, string>>({});
+  const [unlockingKey, setUnlockingKey] = useState<string | null>(null);
+  const [hintErr, setHintErr] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [showHist, setShowHist] = useState(true);
   const [serverErr, setServerErr] = useState<string | null>(null);
@@ -481,15 +488,31 @@ export default function SubmissionModal({
 
               {(c.hints || []).length > 0 ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <Icon n="lightbulb" s={17} style={{ color: "var(--Yt)" }} />
                     <b style={{ fontSize: 15 }}>Hints</b>
-                    <span style={{ fontSize: 13, color: "var(--fg3)" }}>Unlocking a hint costs points</span>
+                    <span style={{ fontSize: 13, color: "var(--fg3)" }}>Permanent unlock · Balance: {myPoints.toLocaleString()} pts</span>
                   </div>
+                  {hintErr ? (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 10,
+                        background: "var(--Rs)",
+                        color: "var(--Rt)",
+                        fontSize: 13,
+                      }}
+                    >
+                      {hintErr}
+                    </div>
+                  ) : null}
                   {(c.hints || []).map((h, i) => {
                     const key = c.id + i;
-                    const openH = !!hints[key];
+                    const openH = h.isOpen === true || !!hints[key];
                     const askingH = asking === key;
+                    const busyH = unlockingKey === key;
+                    const displayHintText = revealedText[key] || h.text || h.content || hintText[i % 2];
                     return (
                       <div
                         key={key}
@@ -510,33 +533,68 @@ export default function SubmissionModal({
                         </span>
                         {openH ? (
                           <>
-                            <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}>{h.text || hintText[i % 2]}</span>
+                            <span style={{ flex: 1, fontSize: 14.5, lineHeight: 1.5 }}>{displayHintText}</span>
                             <span style={{ fontSize: 12, fontWeight: 700, color: "var(--fg3)" }}>−{h.cost} pts used</span>
                           </>
                         ) : askingH ? (
                           <>
-                            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>Spend {h.cost} pts on this hint?</span>
+                            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>
+                              Spend {h.cost} pts permanently on this hint?
+                            </span>
                             <button
+                              disabled={busyH}
                               onClick={() => setAsking(null)}
-                              style={{ height: 36, padding: "0 12px", borderRadius: 10, border: "1px solid var(--ln2)", background: "transparent", color: "var(--fg)", font: "600 13px var(--fu)", cursor: "pointer" }}
+                              style={{ height: 36, padding: "0 12px", borderRadius: 10, border: "1px solid var(--ln2)", background: "transparent", color: "var(--fg)", font: "600 13px var(--fu)", cursor: busyH ? "not-allowed" : "pointer" }}
                             >
                               Not now
                             </button>
                             <button
-                              onClick={() => {
-                                setAsking(null);
-                                setHints((s) => ({ ...s, [key]: true }));
+                              disabled={busyH}
+                              onClick={async () => {
+                                if (busyH) return;
+                                setHintErr(null);
+                                setUnlockingKey(key);
+                                try {
+                                  const res = await revealChallengeHint(c.id, i);
+                                  const txt = res.data.hint.text || res.data.hint.content || "";
+                                  setRevealedText((prev) => ({ ...prev, [key]: txt }));
+                                  setHints((s) => ({ ...s, [key]: true }));
+                                  setAsking(null);
+                                  void qc.invalidateQueries({ queryKey: ["challange"] });
+                                  void qc.invalidateQueries({ queryKey: ["leader-board"] });
+                                  if (!res.data.alreadyUnlocked && res.data.pointsDeducted > 0) {
+                                    showToast({
+                                      icon: "lightbulb",
+                                      bg: "var(--Ys)",
+                                      fg: "var(--Yt)",
+                                      title: "Hint unlocked",
+                                      msg: `−${res.data.pointsDeducted} pts · Remaining: ${res.data.remainingPoints} pts`,
+                                    });
+                                  }
+                                } catch (err) {
+                                  const msg =
+                                    (err as any)?.response?.data?.message ||
+                                    handleApiError(err).m ||
+                                    "Could not unlock hint.";
+                                  setHintErr(Array.isArray(msg) ? msg.join(" ") : msg);
+                                  setAsking(null);
+                                } finally {
+                                  setUnlockingKey(null);
+                                }
                               }}
-                              style={{ height: 36, padding: "0 12px", border: 0, borderRadius: 10, background: "var(--Y)", color: "var(--onY)", font: "700 13px var(--fu)", cursor: "pointer" }}
+                              style={{ height: 36, padding: "0 12px", border: 0, borderRadius: 10, background: "var(--Y)", color: "var(--onY)", font: "700 13px var(--fu)", cursor: busyH ? "not-allowed" : "pointer", opacity: busyH ? 0.65 : 1 }}
                             >
-                              Unlock
+                              {busyH ? "Unlocking..." : "Unlock"}
                             </button>
                           </>
                         ) : (
                           <>
                             <span style={{ flex: 1, height: 10, borderRadius: 5, background: "repeating-linear-gradient(90deg,var(--ln2) 0 24px,transparent 24px 30px)" }} />
                             <button
-                              onClick={() => setAsking(key)}
+                              onClick={() => {
+                                setHintErr(null);
+                                setAsking(key);
+                              }}
                               style={{
                                 whiteSpace: "nowrap",
                                 height: 36,

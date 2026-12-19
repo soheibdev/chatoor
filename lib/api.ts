@@ -540,6 +540,72 @@ export async function changeUserRole(userID: string, role: string) {
   return data;
 }
 
+/* ---------------- hints & admin hint usages ---------------- */
+
+export interface RevealHintResponse {
+  alreadyUnlocked: boolean;
+  pointsDeducted: number;
+  remainingPoints: number;
+  hint: {
+    id: string;
+    index: number;
+    cost: number;
+    text?: string;
+    content?: string;
+    isOpen: boolean;
+    usedAt?: string;
+  };
+}
+
+export async function revealChallengeHint(challengeId: string, hintIndex: number) {
+  const { data } = await api.post<ApiEnvelope<RevealHintResponse>>(
+    `/challenges/${challengeId}/hints/${hintIndex}/reveal`,
+    {},
+  );
+  return data;
+}
+
+export interface HintUsageEntry {
+  id: string;
+  hintId: string;
+  hintIndex: number;
+  pointsDeducted: number;
+  usedAt: string;
+  user: {
+    id: string;
+    nick_name: string;
+    full_name: string;
+    email: string;
+  };
+  challenge: {
+    id: string;
+    title: string;
+    type: string;
+    points: number;
+  };
+}
+
+export interface HintUsageSummary {
+  totalUsages: number;
+  totalPointsDeducted: number;
+  uniqueUsers: number;
+}
+
+export async function fetchAdminHintUsages(params: {
+  search?: string;
+  userId?: string;
+  challengeId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+} = {}) {
+  const { data } = await api.get<
+    ApiEnvelope<HintUsageEntry[]> & { summary?: HintUsageSummary }
+  >("/challenges/admin/hint-usages", { params });
+  return data;
+}
+
 /* ---------------- errors ---------------- */
 
 /** Maps axios failures onto the copy the design shows. 409 reads "conflict", not "onflict". */
