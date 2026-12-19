@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
+import {
+  applyOtpBackspace,
+  applyOtpInput,
+  applyOtpPaste,
+  createEmptyOtpDigits,
+} from "./otp-utils";
 
 function maskEmail(email: string): string {
   const trimmed = email.trim();
@@ -41,12 +47,14 @@ export function RegistrationOtpStep({
   onResend,
   onBack,
 }: RegistrationOtpStepProps) {
-  const [digits, setDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [digits, setDigits] = useState<string[]>(createEmptyOtpDigits);
   const [expiresLeft, setExpiresLeft] = useState(expiresInSeconds);
   const [cooldownLeft, setCooldownLeft] = useState(resendCooldownSeconds);
   const [resending, setResending] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
@@ -71,75 +79,44 @@ export function RegistrationOtpStep({
 
   function handleDigitChange(idx: number, raw: string) {
     setLocalErr(null);
-    const cleaned = raw.replace(/\D/g, "");
-    if (!cleaned) {
-      setDigits((prev) => {
-        const next = [...prev];
-        next[idx] = "";
-        return next;
-      });
-      return;
-    }
-
-    // Handle multi-digit paste/autofill inside a single box
-    if (cleaned.length > 1) {
-      const slice = cleaned.slice(0, 6).split("");
-      setDigits((prev) => {
-        const next = [...prev];
-        for (let i = 0; i < 6; i++) {
-          next[i] = slice[i] ?? prev[i];
-        }
-        return next;
-      });
-      const focusIdx = Math.min(5, slice.length - 1);
-      inputsRef.current[focusIdx]?.focus();
-      return;
-    }
-
-    setDigits((prev) => {
-      const next = [...prev];
-      next[idx] = cleaned;
-      return next;
-    });
-    if (idx < 5) {
-      inputsRef.current[idx + 1]?.focus();
+    const res = applyOtpInput(digits, idx, raw);
+    setDigits(res.digits);
+    if (res.nextFocusIdx !== idx || res.digits[idx] !== "") {
+      inputsRef.current[res.nextFocusIdx]?.focus();
     }
   }
 
   function handleKeyDown(idx: number, e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace" && !digits[idx] && idx > 0) {
+    if (e.key === "Backspace") {
       e.preventDefault();
-      setDigits((prev) => {
-        const next = [...prev];
-        next[idx - 1] = "";
-        return next;
-      });
-      inputsRef.current[idx - 1]?.focus();
+      setLocalErr(null);
+      const res = applyOtpBackspace(digits, idx);
+      setDigits(res.digits);
+      if (res.nextFocusIdx !== idx) {
+        inputsRef.current[res.nextFocusIdx]?.focus();
+      }
     } else if (e.key === "ArrowLeft" && idx > 0) {
       e.preventDefault();
       inputsRef.current[idx - 1]?.focus();
     } else if (e.key === "ArrowRight" && idx < 5) {
       e.preventDefault();
       inputsRef.current[idx + 1]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      inputsRef.current[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      inputsRef.current[5]?.focus();
     }
   }
 
-  function handlePaste(e: React.ClipboardEvent<HTMLInputElement>) {
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (!pasted) return;
+  function handlePaste(idx: number, e: React.ClipboardEvent<HTMLInputElement>) {
+    const res = applyOtpPaste(digits, idx, e.clipboardData.getData("text"));
+    if (!res) return;
     e.preventDefault();
     setLocalErr(null);
-    const chars = pasted.split("");
-    setDigits([
-      chars[0] ?? "",
-      chars[1] ?? "",
-      chars[2] ?? "",
-      chars[3] ?? "",
-      chars[4] ?? "",
-      chars[5] ?? "",
-    ]);
-    const focusIdx = Math.min(5, chars.length - 1);
-    inputsRef.current[focusIdx]?.focus();
+    setDigits(res.digits);
+    inputsRef.current[res.nextFocusIdx]?.focus();
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -244,42 +221,84 @@ export function RegistrationOtpStep({
         </div>
 
         <div
+          role="group"
+          aria-label="6-digit verification code"
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-            gap: 8,
+            gap: "clamp(6px, 2vw, 10px)",
+            width: "100%",
+            boxSizing: "border-box",
           }}
         >
-          {digits.map((digit, idx) => (
-            <input
-              key={idx}
-              ref={(el) => {
-                inputsRef.current[idx] = el;
-              }}
-              type="text"
-              inputMode="numeric"
-              autoComplete={idx === 0 ? "one-time-code" : "off"}
-              maxLength={6}
-              aria-label={`Verification digit ${idx + 1}`}
-              value={digit}
-              disabled={busy || resending}
-              onChange={(e) => handleDigitChange(idx, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(idx, e)}
-              onPaste={handlePaste}
-              style={{
-                height: 52,
-                textAlign: "center",
-                borderRadius: 12,
-                border: `1.5px solid ${digit ? "var(--B)" : "var(--ln2)"}`,
-                background: "var(--bg)",
-                color: "var(--fg)",
-                fontFamily: "var(--fm)",
-                fontWeight: 700,
-                fontSize: 20,
-                outline: "none",
-              }}
-            />
-          ))}
+          {digits.map((digit, idx) => {
+            const isFocused = focusedIdx === idx;
+            const isHovered = hoveredIdx === idx && !busy && !resending;
+            const hasError = Boolean(localErr) || isExpired;
+            const borderColor = hasError
+              ? "var(--R)"
+              : isFocused || digit
+                ? "var(--B)"
+                : isHovered
+                  ? "rgba(66,133,244,.55)"
+                  : "var(--ln2)";
+            const boxShadow = isFocused
+              ? hasError
+                ? "0 0 0 3px rgba(234,67,53,.22)"
+                : "0 0 0 3px var(--Bs)"
+              : "none";
+
+            return (
+              <input
+                key={idx}
+                ref={(el) => {
+                  inputsRef.current[idx] = el;
+                }}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete={idx === 0 ? "one-time-code" : "off"}
+                maxLength={6}
+                aria-label={`Verification digit ${idx + 1}`}
+                aria-invalid={hasError}
+                value={digit}
+                disabled={busy || resending}
+                onFocus={(e) => {
+                  setFocusedIdx(idx);
+                  e.currentTarget.select();
+                }}
+                onBlur={() => setFocusedIdx((cur) => (cur === idx ? null : cur))}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx((cur) => (cur === idx ? null : cur))}
+                onChange={(e) => handleDigitChange(idx, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(idx, e)}
+                onPaste={(e) => handlePaste(idx, e)}
+                style={{
+                  width: "100%",
+                  minWidth: 0,
+                  boxSizing: "border-box",
+                  height: "clamp(46px, 12vw, 54px)",
+                  padding: 0,
+                  margin: 0,
+                  textAlign: "center",
+                  lineHeight: 1,
+                  fontVariantNumeric: "tabular-nums",
+                  borderRadius: 12,
+                  border: `1.5px solid ${borderColor}`,
+                  boxShadow,
+                  background: hasError ? "var(--Rs)" : isFocused ? "var(--s1, var(--bg))" : "var(--bg)",
+                  color: "var(--fg)",
+                  fontFamily: "var(--fm)",
+                  fontWeight: 700,
+                  fontSize: "clamp(18px, 4.5vw, 22px)",
+                  caretColor: "var(--B)",
+                  outline: "none",
+                  appearance: "none",
+                  transition: "border-color .15s ease, box-shadow .15s ease, background-color .15s ease",
+                }}
+              />
+            );
+          })}
         </div>
       </div>
 
