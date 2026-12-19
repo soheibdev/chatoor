@@ -63,7 +63,6 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
     try {
       if (reg) {
         const regTurnstile = await executeTurnstile("register");
-        const loginTurnstile = await executeTurnstile("login");
         await register({
           full_name: form.value.full.trim(),
           nick_name: form.value.nick.trim(),
@@ -71,7 +70,7 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
           password: form.value.pw,
           avatar: avatarFile,
           turnstileToken: regTurnstile,
-          loginTurnstileToken: loginTurnstile,
+          getLoginTurnstileToken: () => executeTurnstile("login"),
         });
         setDone(true);
         form.setPhase("success");

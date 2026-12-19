@@ -24,7 +24,7 @@ interface AuthValue {
     full_name?: string;
     avatar?: File | null;
     turnstileToken?: string;
-    loginTurnstileToken?: string;
+    getLoginTurnstileToken?: () => Promise<string | undefined>;
   }) => Promise<MeUser>;
   linkGoogleAccount: (body: { idToken?: string; password: string; turnstileToken?: string }) => Promise<MeUser>;
   register: (body: {
@@ -34,7 +34,7 @@ interface AuthValue {
     password: string;
     avatar?: File | null;
     turnstileToken?: string;
-    loginTurnstileToken?: string;
+    getLoginTurnstileToken?: () => Promise<string | undefined>;
   }) => Promise<MeUser>;
   logout: () => Promise<void>;
   setUser: (u: MeUser | null) => void;
@@ -121,11 +121,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
       avatar?: File | null;
       turnstileToken?: string;
-      loginTurnstileToken?: string;
+      getLoginTurnstileToken?: () => Promise<string | undefined>;
     }) => {
       try {
         await API.registerParticipant(body);
-        await API.login(body.email, body.password, body.loginTurnstileToken);
+        const loginTurnstileToken = body.getLoginTurnstileToken
+          ? await body.getLoginTurnstileToken()
+          : undefined;
+        await API.login(body.email, body.password, loginTurnstileToken);
         const u = await API.fetchMe();
         setUser(u);
         setOffline(false);

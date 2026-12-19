@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 interface TurnstileApi {
   render: (
@@ -65,7 +65,16 @@ export function useTurnstile() {
   const needsResetRef = useRef(false);
   const pendingResolveRef = useRef<((token: string) => void) | null>(null);
   const pendingRejectRef = useRef<((err: Error) => void) | null>(null);
-  const [interactiveVisible, setInteractiveVisible] = useState(false);
+
+  const setContainerVisible = useCallback((visible: boolean) => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.style.display = visible ? "flex" : "block";
+    el.style.justifyContent = "center";
+    el.style.minHeight = visible ? "70px" : "0px";
+    el.style.height = visible ? "auto" : "0px";
+    el.style.overflow = visible ? "visible" : "hidden";
+  }, []);
 
   const ensureWidget = useCallback(async (): Promise<string | null> => {
     if (!siteKey) return null;
@@ -73,9 +82,10 @@ export function useTurnstile() {
     if (!window.turnstile || !containerRef.current) {
       throw new Error("Security verification is unavailable. Please refresh and try again.");
     }
-    if (widgetIdRef.current) {
+    if (widgetIdRef.current && containerRef.current.childElementCount > 0) {
       return widgetIdRef.current;
     }
+    widgetIdRef.current = null;
 
     const widgetId = window.turnstile.render(containerRef.current, {
       sitekey: siteKey,
@@ -83,14 +93,14 @@ export function useTurnstile() {
       appearance: "interaction-only",
       callback: (token: string) => {
         needsResetRef.current = true;
-        setInteractiveVisible(false);
+        setContainerVisible(false);
         pendingResolveRef.current?.(token);
         pendingResolveRef.current = null;
         pendingRejectRef.current = null;
       },
       "error-callback": (code?: string) => {
         needsResetRef.current = true;
-        setInteractiveVisible(false);
+        setContainerVisible(false);
         const detail = code ? ` (code ${code})` : "";
         pendingRejectRef.current?.(new Error(`Security verification failed${detail}. Please try again.`));
         pendingResolveRef.current = null;
@@ -98,22 +108,22 @@ export function useTurnstile() {
       },
       "expired-callback": () => {
         needsResetRef.current = true;
-        setInteractiveVisible(false);
+        setContainerVisible(false);
         pendingRejectRef.current?.(new Error("Security verification expired. Please try again."));
         pendingResolveRef.current = null;
         pendingRejectRef.current = null;
       },
       "before-interactive-callback": () => {
-        setInteractiveVisible(true);
+        setContainerVisible(true);
       },
       "after-interactive-callback": () => {
-        setInteractiveVisible(false);
+        setContainerVisible(false);
       },
     });
 
     widgetIdRef.current = widgetId;
     return widgetId;
-  }, [siteKey]);
+  }, [siteKey, setContainerVisible]);
 
   useEffect(() => {
     if (!siteKey) return;
@@ -147,7 +157,7 @@ export function useTurnstile() {
 
       return new Promise<string>((resolve, reject) => {
         const timeout = setTimeout(() => {
-          setInteractiveVisible(false);
+          setContainerVisible(false);
           pendingResolveRef.current = null;
           pendingRejectRef.current = null;
           reject(new Error("Security verification timed out. Please try again."));
@@ -162,7 +172,25 @@ export function useTurnstile() {
           reject(err);
         };
 
-        window.turnstile!.execute(widgetId, { action });
+        try {
+          window.turnstile!.execute(widgetId, { action });
+        } catch {
+          // Recover cleanly if the widget container was detached during a re-render
+          widgetIdRef.current = null;
+          ensureWidget()
+            .then((freshId) => {
+              if (freshId && window.turnstile) {
+                window.turnstile.execute(freshId, { action });
+              } else {
+                clearTimeout(timeout);
+                reject(new Error("Security verification is unavailable. Please try again."));
+              }
+            })
+            .catch((err) => {
+              clearTimeout(timeout);
+              reject(err);
+            });
+        }
       });
     },
     [siteKey, ensureWidget],
@@ -173,15 +201,14 @@ export function useTurnstile() {
       <div
         ref={containerRef}
         style={{
-          display: interactiveVisible ? "flex" : "block",
-          justifyContent: "center",
-          minHeight: interactiveVisible ? 70 : 0,
-          height: interactiveVisible ? "auto" : 0,
-          overflow: interactiveVisible ? "visible" : "hidden",
+          display: "block",
+          minHeight: 0,
+          height: 0,
+          overflow: "hidden",
         }}
       />
     ),
-    [interactiveVisible],
+    [],
   );
 
   return {
