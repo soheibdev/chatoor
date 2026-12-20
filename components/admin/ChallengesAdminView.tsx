@@ -87,6 +87,18 @@ export default function ChallengesAdminView() {
             backendCount: undefined as number | undefined,
           }));
 
+    const seen = new Set(base.map((b) => normalizeTrackSlug(b.key)));
+    for (const opt of TRACK_OPTIONS) {
+      if (!seen.has(normalizeTrackSlug(opt.key))) {
+        base.push({
+          key: opt.key,
+          label: opt.label,
+          short: opt.key.toUpperCase(),
+          backendCount: undefined,
+        });
+      }
+    }
+
     return base.map((item) => {
       const targetNorm = normalizeTrackSlug(item.key);
       const localCount = allChallenges.filter(
@@ -1149,7 +1161,7 @@ function ChallengeFormModal({
           </div>
 
           {/* Track and Difficulty row */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 14 }}>
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
                 Track <span style={{ color: "var(--Rt)" }}>*</span>
@@ -1284,7 +1296,7 @@ function ChallengeFormModal({
           )}
 
           {/* Estimated Time & Submission Type */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 14 }}>
             <div>
               <label style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: "var(--fg2)", marginBottom: 6 }}>
                 Estimated Time
@@ -1317,6 +1329,15 @@ function ChallengeFormModal({
           </div>
 
           {/* Category-Specific Dynamic Fields */}
+          {type === "design" && (
+            <div style={{ padding: 12, borderRadius: 10, background: "var(--Ys)", border: "1px solid rgba(251,188,4,0.35)", display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--Yt)" }}>DESIGN PROJECT SUBMISSION</span>
+              <span style={{ fontSize: 12.5, color: "var(--fg2)", lineHeight: 1.45 }}>
+                Participants will submit a valid HTTPS Design Project URL from Google Drive, Canva, or Figma.
+              </span>
+            </div>
+          )}
+
           {type === "uiux" && (
             <div style={{ padding: 12, borderRadius: 10, background: "var(--Bs)", border: "1px solid rgba(66,133,244,0.25)", display: "flex", flexDirection: "column", gap: 10 }}>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--Bt)" }}>UI/UX DESIGN BRIEF</span>

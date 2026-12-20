@@ -118,9 +118,9 @@ export default function Landing() {
   /* ---------- geometry, verbatim from homeVals() ---------- */
   const heroPad = desk ? "72px 28px 88px" : "32px 16px 48px";
   const heroGap = desk ? 56 : 28;
-  const heroFs = desk ? "clamp(56px, 7vw, 88px)" : "48px";
+  const heroFs = desk ? "clamp(56px, 7vw, 88px)" : "clamp(38px, 12vw, 48px)";
   const heroP = desk ? 20 : 16.5;
-  const dateFs = desk ? 32 : 22;
+  const dateFs = desk ? 32 : 20;
   const secPad = desk ? "96px 28px 88px" : "48px 16px 48px";
   const secPad2 = desk ? "0 28px 88px" : "0 16px 48px";
   const h2Fs = desk ? 44 : 28;
@@ -158,12 +158,15 @@ export default function Landing() {
                   display: "flex",
                   alignItems: "center",
                   gap: 10,
-                  height: 36,
-                  padding: "0 14px 0 12px",
+                  height: desk ? 36 : "auto",
+                  minHeight: 36,
+                  padding: desk ? "0 14px 0 12px" : "6px 14px 6px 12px",
+                  maxWidth: "100%",
+                  boxSizing: "border-box",
                   borderRadius: 999,
                   background: "var(--s1)",
                   border: "1px solid var(--ln)",
-                  fontSize: 14,
+                  fontSize: desk ? 14 : 13,
                   fontWeight: 600,
                 }}
               >
@@ -224,7 +227,7 @@ export default function Landing() {
                   <Icon n="arrow-right" s={18} />
                 </a>
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 32, marginTop: 4 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: desk ? 32 : 20, marginTop: 4 }}>
                 <div>
                   <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 32 }}>50+</div>
                   <div style={{ fontSize: 14, color: "var(--fg3)", marginTop: 4 }}>challenges</div>
@@ -275,7 +278,7 @@ export default function Landing() {
                     Online
                   </span>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", alignItems: "center", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", alignItems: "center", gap: desk ? 18 : 12 }}>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>STARTS</div>
                     <div style={{ fontFamily: "var(--fd)", fontWeight: 700, fontSize: dateFs, marginTop: 4 }}>Dec 17</div>
@@ -335,7 +338,7 @@ export default function Landing() {
                     const ic = i === 3 ? "var(--Yt)" : "var(--fg)";
                     const glow = i === myTier ? "0 0 0 4px var(--Bs)" : i === 3 ? "0 0 20px rgba(251,188,4,.35)" : "none";
                     return (
-                      <div key={t.key} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                      <div key={t.key} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, minWidth: 0, textAlign: "center" }}>
                         <span
                           style={{
                             width: 48,
@@ -469,10 +472,16 @@ export default function Landing() {
                       fontFamily: "var(--fm)",
                       fontSize: 13,
                       color: `var(--${t.k}t)`,
+                      minWidth: 0,
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
+                      overflow: "hidden",
                     }}
                   >
                     <Icon n={t.subIcon} s={16} />
-                    {t.sub}
+                    <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {t.sub}
+                    </span>
                   </span>
                   <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: 14, fontWeight: 700, color: `var(--${t.k}t)` }}>
                     {t.cta}

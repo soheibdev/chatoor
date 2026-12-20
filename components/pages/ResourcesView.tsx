@@ -66,24 +66,27 @@ export default function ResourcesView() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(4,minmax(0,1fr))",
+            gridTemplateColumns: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))",
             borderRadius: 18,
             background: "var(--s1)",
             border: "1px solid var(--ln)",
             overflow: "hidden",
-            flex: "0 1 480px",
+            flex: desk ? "0 1 480px" : "1 1 100%",
+            width: desk ? undefined : "100%",
+            boxSizing: "border-box",
           }}
         >
-          {rStats.map((s) => (
+          {rStats.map((s, idx) => (
             <div
               key={s.k}
               style={{
                 padding: "12px 16px",
-                borderInlineStart: "1px solid var(--ln)",
+                borderInlineStart: desk ? "1px solid var(--ln)" : idx % 2 === 1 ? "1px solid var(--ln)" : "none",
+                borderTop: !desk && idx >= 2 ? "1px solid var(--ln)" : "none",
                 display: "flex",
                 flexDirection: "column",
                 gap: 3,
-                marginInlineStart: -1,
+                marginInlineStart: desk ? -1 : 0,
               }}
             >
               <span style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 22 }}>{s.v}</span>
@@ -97,8 +100,10 @@ export default function ResourcesView() {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
           <label
             style={{
-              flex: "1 1 260px",
-              maxWidth: 460,
+              flex: desk ? "1 1 260px" : "1 1 100%",
+              maxWidth: desk ? 460 : "100%",
+              width: desk ? undefined : "100%",
+              boxSizing: "border-box",
               height: 46,
               borderRadius: 12,
               background: "var(--bg)",

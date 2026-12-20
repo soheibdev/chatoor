@@ -1,10 +1,10 @@
 /**
  * CHATOOOR — frontend game layer.
  * Preserves the original design system and derived helpers while supporting
- * 5 dynamic categories (ps, ctf, ai, dev, uiux) and configurable submission types.
+ * 6 dynamic categories (ps, ctf, ai, dev, uiux, design) and configurable submission types.
  */
 
-export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | string;
+export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | "design" | string;
 export type DiffKey = "easy" | "medium" | "hard";
 export type SubStatus = "pending" | "accepted" | "rejected";
 export type QuestState = "new" | "pending" | "accepted" | "rejected" | "unknown";

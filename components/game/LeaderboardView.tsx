@@ -219,20 +219,20 @@ function Leaderboard() {
             </span>
             <h1 style={{ margin: 0, fontFamily: "var(--fd)", fontWeight: 800, fontSize: h1, letterSpacing: "-.025em" }}>Leaderboard</h1>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 10, flex: "1 1 420px", maxWidth: 600 }}>
-            <div style={{ padding: "14px 16px", borderRadius: 16, background: "var(--s1)", border: "1px solid var(--ln)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: desk ? 10 : 8, flex: desk ? "1 1 420px" : "1 1 100%", maxWidth: desk ? 600 : "100%", width: desk ? undefined : "100%", boxSizing: "border-box" }}>
+            <div style={{ padding: desk ? "14px 16px" : "10px 10px", borderRadius: 16, background: "var(--s1)", border: "1px solid var(--ln)", minWidth: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>PLAYERS</div>
-              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 22, marginTop: 4 }}>{players.length}</div>
+              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: desk ? 22 : 18, marginTop: 4 }}>{players.length}</div>
             </div>
-            <div style={{ padding: "14px 16px", borderRadius: 16, background: "var(--s1)", border: "1px solid var(--ln)" }}>
+            <div style={{ padding: desk ? "14px 16px" : "10px 10px", borderRadius: 16, background: "var(--s1)", border: "1px solid var(--ln)", minWidth: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "var(--fg3)" }}>POINTS</div>
-              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 22, marginTop: 4 }}>
+              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: desk ? 22 : 18, marginTop: 4 }}>
                 {players.reduce((s, p) => s + p.points, 0).toLocaleString()}
               </div>
             </div>
-            <div style={{ padding: "14px 16px", borderRadius: 16, background: "var(--Ys)", border: "1px solid rgba(251,188,4,.35)" }}>
+            <div style={{ padding: desk ? "14px 16px" : "10px 10px", borderRadius: 16, background: "var(--Ys)", border: "1px solid rgba(251,188,4,.35)", minWidth: 0 }}>
               <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".06em", color: "var(--Yt)" }}>TOP SCORE</div>
-              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: 22, marginTop: 4, color: "var(--Yt)" }}>
+              <div style={{ fontFamily: "var(--fd)", fontWeight: 800, fontSize: desk ? 22 : 18, marginTop: 4, color: "var(--Yt)" }}>
                 {(sorted[0]?.points ?? 0).toLocaleString()}
               </div>
             </div>
@@ -424,6 +424,8 @@ function Leaderboard() {
               <label
                 style={{
                   flex: 1,
+                  minWidth: 0,
+                  boxSizing: "border-box",
                   height: 46,
                   borderRadius: 12,
                   background: "var(--bg2)",

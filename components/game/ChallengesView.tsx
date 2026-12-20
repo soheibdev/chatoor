@@ -193,7 +193,7 @@ function Challenges() {
     tab("all", "All", "layout-grid"),
     ...(activeCats.length
       ? activeCats.map((cat) => tab(cat.slug, cat.shortName, cat.icon, cat.colorKey))
-      : [tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G"), tab("dev", "DEV", "globe", "Y"), tab("uiux", "UI/UX", "mouse-pointer-2", "B")]),
+      : [tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G"), tab("dev", "DEV", "globe", "Y"), tab("uiux", "UI/UX", "mouse-pointer-2", "B"), tab("design", "DESIGN", "image", "Y")]),
   ];
 
   const onTable = filtered.reduce((s, c) => s + (stateOf(c.submissions) === "accepted" ? 0 : c.points), 0);
@@ -245,11 +245,14 @@ function Challenges() {
           </div>
           <div
             style={{
-              display: "flex",
-              flexWrap: "wrap",
+              display: desk ? "flex" : "grid",
+              gridTemplateColumns: desk ? undefined : "repeat(2, minmax(0, 1fr))",
+              flexWrap: desk ? "wrap" : undefined,
               alignItems: "center",
-              gap: 16,
-              padding: "14px 18px",
+              gap: desk ? 16 : 12,
+              padding: desk ? "14px 18px" : "12px 14px",
+              width: desk ? undefined : "100%",
+              boxSizing: "border-box",
               borderRadius: 20,
               background: "var(--s1)",
               border: "1px solid var(--ln)",
@@ -280,8 +283,10 @@ function Challenges() {
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
             <label
               style={{
-                flex: "1 1 260px",
-                maxWidth: 440,
+                flex: desk ? "1 1 260px" : "1 1 100%",
+                maxWidth: desk ? 440 : "100%",
+                width: desk ? undefined : "100%",
+                boxSizing: "border-box",
                 height: 46,
                 borderRadius: 12,
                 background: "var(--bg)",
@@ -319,7 +324,7 @@ function Challenges() {
             <div
               role="tablist"
               aria-label="Track"
-              style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--ln)" }}
+              style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--ln)", maxWidth: "100%", boxSizing: "border-box" }}
               onKeyDown={(e) => {
                 if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
                 const i = trackTabs.findIndex((t) => t.id === track);
