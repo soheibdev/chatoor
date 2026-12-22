@@ -199,7 +199,7 @@ export function GoogleSignInButton({ onStart, onCredential, onError, disabled = 
 
   useEffect(() => {
     if (phase !== "connecting") return;
-    const onFocus = () => {
+    const restoreIfCancelled = () => {
       // If user closed the Google popup without signing in, restore button after grace window
       setTimeout(() => {
         if (!inFlightRef.current) {
@@ -207,8 +207,15 @@ export function GoogleSignInButton({ onStart, onCredential, onError, disabled = 
         }
       }, 900);
     };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") restoreIfCancelled();
+    };
+    window.addEventListener("focus", restoreIfCancelled);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", restoreIfCancelled);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [phase]);
 
   const busy = phase !== "idle";

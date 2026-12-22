@@ -218,11 +218,10 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
   function handleGoogleStart() {
     googleStartRef.current = performance.now();
     turnstileStartedAtRef.current = Date.now();
-    // Pre-execute Turnstile in parallel while the user completes the Google popup
-    turnstilePromiseRef.current = executeTurnstile("google_auth").catch((err) => {
-      turnstilePromiseRef.current = null;
-      throw err;
-    });
+    // Pre-execute Turnstile in parallel while the user completes the Google popup.
+    // Swallow background rejections here (e.g. mobile tab backgrounded or popup cancelled)
+    // and retry freshly in the foreground inside handleGoogleCredential if needed.
+    turnstilePromiseRef.current = executeTurnstile("google_auth").catch(() => undefined);
   }
 
   async function handleGoogleCredential(idToken: string) {
@@ -230,12 +229,17 @@ export default function AuthScreen({ mode }: { mode: "login" | "register" }) {
     setResetNotice(null);
     try {
       // Turnstile tokens expire after 5 minutes; refresh proactively if popup stayed open > 4 minutes
+      // or if the pre-execution failed/timed out while the mobile tab was backgrounded.
       const ageMs = Date.now() - turnstileStartedAtRef.current;
-      const turnstileToken =
+      let turnstileToken =
         turnstilePromiseRef.current && ageMs < 240_000
           ? await turnstilePromiseRef.current
-          : await executeTurnstile("google_auth");
+          : undefined;
       turnstilePromiseRef.current = null;
+
+      if (!turnstileToken) {
+        turnstileToken = await executeTurnstile("google_auth");
+      }
 
       let res;
       try {
