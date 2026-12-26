@@ -18,6 +18,7 @@ const DEFAULT_CATEGORIES_FALLBACK: Category[] = [
   { id: "cat-dev", slug: "dev", name: "Development", shortName: "DEV", description: "Software & Web Dev", icon: "globe", colorKey: "Y", defaultSubmissionType: "github_url", isActive: true, order: 4 },
   { id: "cat-uiux", slug: "uiux", name: "UI/UX Design", shortName: "UI/UX", description: "Design & Figma challenges", icon: "mouse-pointer-2", colorKey: "B", defaultSubmissionType: "figma_url", isActive: true, order: 5 },
   { id: "cat-design", slug: "design", name: "Design", shortName: "DESIGN", description: "Graphic design, branding & creative assets", icon: "image", colorKey: "Y", defaultSubmissionType: "design_url", isActive: true, order: 6 },
+  { id: "cat-social-media", slug: "social-media", name: "Social Media", shortName: "SOCIAL", description: "Social media marketing, content strategy, branding & community growth", icon: "megaphone", colorKey: "R", defaultSubmissionType: "url", isActive: true, order: 7 },
 ];
 
 export function useCategories(all = false) {

@@ -1,10 +1,10 @@
 /**
  * CHATOOOR — frontend game layer.
  * Preserves the original design system and derived helpers while supporting
- * 6 dynamic categories (ps, ctf, ai, dev, uiux, design) and configurable submission types.
+ * 7 dynamic categories (ps, ctf, ai, dev, uiux, design, social-media) and configurable submission types.
  */
 
-export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | "design" | string;
+export type TrackKey = "ps" | "ctf" | "ai" | "dev" | "uiux" | "design" | "social-media" | string;
 export type DiffKey = "easy" | "medium" | "hard";
 export type SubStatus = "pending" | "accepted" | "rejected";
 export type QuestState = "new" | "pending" | "accepted" | "rejected" | "unknown";
@@ -131,12 +131,14 @@ export const TRACK: Record<
   dev: { label: "Development", short: "DEV", icon: "globe", k: "Y", field: "link" },
   uiux: { label: "UI/UX Design", short: "UI/UX", icon: "mouse-pointer-2", k: "B", field: "link" },
   design: { label: "Design", short: "DESIGN", icon: "image", k: "Y", field: "link" },
+  "social-media": { label: "Social Media", short: "SOCIAL", icon: "megaphone", k: "R", field: "link" },
 };
 
 export function normalizeTrackSlug(value?: string | null): string {
   if (!value) return "";
   const cleaned = value.trim().toLowerCase().replace(/[\s/_-]+/g, "");
   if (cleaned === "uiux" || cleaned === "uiuxdesign") return "uiux";
+  if (cleaned === "socialmedia") return "social-media";
   return value.trim().toLowerCase();
 }
 
@@ -255,6 +257,7 @@ export const TRACK_FILL: Record<string, [string, string]> = {
   dev: ["#C48F00", "#8A5A00"],
   uiux: ["#1A73E8", "#174EA6"],
   design: ["#C48F00", "#8A5A00"],
+  "social-media": ["#D93025", "#A50E0E"],
 };
 
 export function detectDesignPlatform(rawUrl: string): "Google Drive" | "Canva" | "Figma" | null {

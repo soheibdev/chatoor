@@ -35,6 +35,7 @@ const TRACK_OPTIONS: { key: TrackKey; label: string; icon: string }[] = [
   { key: "dev", label: "Development", icon: "globe" },
   { key: "uiux", label: "UI/UX Design", icon: "mouse-pointer-2" },
   { key: "design", label: "Design", icon: "image" },
+  { key: "social-media", label: "Social Media", icon: "megaphone" },
 ];
 
 const DIFF_OPTIONS: { key: DiffKey; label: string; pips: number; color: string }[] = [
@@ -942,9 +943,11 @@ function ChallengeFormModal({
           ? "figma_url"
           : initialData?.type === "design"
             ? "design_url"
-            : initialData?.type === "ai"
-              ? "colab_url"
-              : "github_url"),
+            : initialData?.type === "social-media"
+              ? "url"
+              : initialData?.type === "ai"
+                ? "colab_url"
+                : "github_url"),
   );
   const normalizedDiff =
     initialData?.difficulty === ("low" as any)
@@ -973,6 +976,7 @@ function ChallengeFormModal({
     if (nextType === "ctf") setSubmissionType("flag");
     else if (nextType === "uiux") setSubmissionType("figma_url");
     else if (nextType === "design") setSubmissionType("design_url");
+    else if (nextType === "social-media") setSubmissionType("url");
     else if (nextType === "ai") setSubmissionType("colab_url");
     else setSubmissionType("github_url");
   }
@@ -1334,6 +1338,15 @@ function ChallengeFormModal({
               <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--Yt)" }}>DESIGN PROJECT SUBMISSION</span>
               <span style={{ fontSize: 12.5, color: "var(--fg2)", lineHeight: 1.45 }}>
                 Participants will submit a valid HTTPS Design Project URL from Google Drive, Canva, or Figma.
+              </span>
+            </div>
+          )}
+
+          {type === "social-media" && (
+            <div style={{ padding: 12, borderRadius: 10, background: "var(--Rs)", border: "1px solid rgba(234,67,53,0.3)", display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--Rt)" }}>SOCIAL MEDIA CHALLENGE</span>
+              <span style={{ fontSize: 12.5, color: "var(--fg2)", lineHeight: 1.45 }}>
+                Supports marketing, content creation &amp; strategy, personal branding, community management, analytics, engagement, and digital communication (Instagram, TikTok, LinkedIn, YouTube, X) via HTTPS URL submission.
               </span>
             </div>
           )}

@@ -57,6 +57,11 @@ const TRACKS: TrackDef[] = [
     desc: "Graphic design, branding, social media visuals, and creative assets. Submit via Google Drive, Canva, or Figma.",
     sub: "canva.com / figma.com / drive.google.com", subIcon: "image", cta: "Browse DESIGN quests", type: "design",
   },
+  {
+    short: "SOCIAL", name: "Social Media", icon: "megaphone", k: "R",
+    desc: "Marketing, content strategy, personal branding, analytics, and community growth across Instagram, TikTok, LinkedIn, YouTube, and X.",
+    sub: "drive.google.com / canva.com / social link", subIcon: "megaphone", cta: "Browse SOCIAL quests", type: "social-media",
+  },
 ];
 
 const FEATURES = [

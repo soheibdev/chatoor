@@ -174,7 +174,7 @@ function Challenges() {
   const activeCats = (categories ?? []).filter((c) => c.isActive !== false);
   const rings = activeCats.length
     ? activeCats.map((cat) => ring(cat.shortName, cat.icon, cat.slug, cat.colorKey))
-    : [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G"), ring("DEV", "globe", "dev", "Y"), ring("UI/UX", "mouse-pointer-2", "uiux", "B"), ring("DESIGN", "image", "design", "Y")];
+    : [ring("PS", "code-xml", "ps", "B"), ring("CTF", "shield", "ctf", "R"), ring("AI/ML", "brain", "ai", "G"), ring("DEV", "globe", "dev", "Y"), ring("UI/UX", "mouse-pointer-2", "uiux", "B"), ring("DESIGN", "image", "design", "Y"), ring("SOCIAL", "megaphone", "social-media", "R")];
 
   const tab = (id: string, label: string, icon: string, key?: string) => {
     const on = track === id;
@@ -193,7 +193,7 @@ function Challenges() {
     tab("all", "All", "layout-grid"),
     ...(activeCats.length
       ? activeCats.map((cat) => tab(cat.slug, cat.shortName, cat.icon, cat.colorKey))
-      : [tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G"), tab("dev", "DEV", "globe", "Y"), tab("uiux", "UI/UX", "mouse-pointer-2", "B"), tab("design", "DESIGN", "image", "Y")]),
+      : [tab("ps", "PS", "code-xml", "B"), tab("ctf", "CTF", "shield", "R"), tab("ai", "AI/ML", "brain", "G"), tab("dev", "DEV", "globe", "Y"), tab("uiux", "UI/UX", "mouse-pointer-2", "B"), tab("design", "DESIGN", "image", "Y"), tab("social-media", "SOCIAL", "megaphone", "R")]),
   ];
 
   const onTable = filtered.reduce((s, c) => s + (stateOf(c.submissions) === "accepted" ? 0 : c.points), 0);

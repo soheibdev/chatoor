@@ -216,9 +216,9 @@ export default function SubmissionsView() {
               />
             </label>
             <div style={{ display: "flex", gap: 3, padding: 3, borderRadius: 10, background: "var(--bg2)", border: "1px solid var(--ln)" }}>
-              {(["all", "ps", "ctf", "ai", "dev", "uiux", "design"] as const).map((t) => {
+              {(["all", "ps", "ctf", "ai", "dev", "uiux", "design", "social-media"] as const).map((t) => {
                 const on = track === t;
-                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : t === "dev" ? "var(--Yt)" : t === "uiux" ? "var(--Bt)" : t === "design" ? "var(--Yt)" : "var(--fg)";
+                const color = t === "ps" ? "var(--Bt)" : t === "ctf" ? "var(--Rt)" : t === "ai" ? "var(--Gt)" : t === "dev" ? "var(--Yt)" : t === "uiux" ? "var(--Bt)" : t === "design" ? "var(--Yt)" : t === "social-media" ? "var(--Rt)" : "var(--fg)";
                 return (
                   <button
                     key={t}
@@ -238,7 +238,7 @@ export default function SubmissionsView() {
                       cursor: "pointer",
                     }}
                   >
-                    {t === "all" ? "All" : t === "uiux" ? "UI/UX" : t.toUpperCase()}
+                    {t === "all" ? "All" : t === "uiux" ? "UI/UX" : t === "social-media" ? "SOCIAL" : t.toUpperCase()}
                   </button>
                 );
               })}

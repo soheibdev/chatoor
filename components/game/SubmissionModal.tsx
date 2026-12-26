@@ -54,10 +54,11 @@ export default function SubmissionModal({
 
   const tr = trackInfo(c.type);
   const k = tr.k;
-  const subType = c.submissionType || (c.type === "ctf" ? "flag" : c.type === "uiux" ? "figma_url" : c.type === "design" ? "design_url" : c.type === "ai" ? "colab_url" : "github_url");
+  const subType = c.submissionType || (c.type === "ctf" ? "flag" : c.type === "uiux" ? "figma_url" : c.type === "design" ? "design_url" : c.type === "social-media" ? "url" : c.type === "ai" ? "colab_url" : "github_url");
   const ctf = c.type === "ctf" || subType === "flag";
   const isUiUx = c.type === "uiux" || subType === "figma_url";
   const isDesign = c.type === "design" || subType === "design_url";
+  const isSocialMedia = c.type === "social-media";
   const st = stateOf(c.submissions);
   const n = DIFF[c.difficulty]?.n ?? 1;
   const busy = phase === "loading";
@@ -156,9 +157,11 @@ export default function SubmissionModal({
       ? "Paste the full flag, including gdgbatna{ }."
       : isDesign
         ? "Make sure your link is accessible to reviewers. Supports Google Drive, Canva, and Figma."
-        : isUiUx
-          ? "Paste your public Figma link (e.g. https://www.figma.com/design/...)."
-          : "Public GitHub repo or Google Colab notebook."
+        : isSocialMedia
+          ? "Paste your public Social Media, Google Drive/Docs, Canva, or strategy link."
+          : isUiUx
+            ? "Paste your public Figma link (e.g. https://www.figma.com/design/...)."
+            : "Public GitHub repo or Google Colab notebook."
     : serverErr || v.msg;
   const helpIcon = !touched ? "info" : v.ok && !serverErr ? "circle-check" : "circle-alert";
   const helpC = !touched ? "var(--fg3)" : serverErr ? "var(--Rt)" : v.ok ? "var(--Gt)" : "var(--Yt)";
@@ -700,8 +703,8 @@ export default function SubmissionModal({
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <label htmlFor="pm-in" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700 }}>
-                    <Icon n={isDesign ? "image" : isUiUx ? "mouse-pointer-2" : "link"} s={17} style={{ color: `var(--${k}t)` }} />
-                    {isDesign ? "Design Project URL" : isUiUx ? "Figma design link" : c.type === "ai" ? "Notebook or repo link" : "Solution link"}
+                    <Icon n={isDesign ? "image" : isSocialMedia ? "megaphone" : isUiUx ? "mouse-pointer-2" : "link"} s={17} style={{ color: `var(--${k}t)` }} />
+                    {isDesign ? "Design Project URL" : isSocialMedia ? "Social Media / Campaign URL" : isUiUx ? "Figma design link" : c.type === "ai" ? "Notebook or repo link" : "Solution link"}
                   </label>
                   <div
                     style={{
