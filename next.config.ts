@@ -15,10 +15,18 @@ const nextConfig: NextConfig = {
         value: "same-origin-allow-popups",
       },
     ];
+    const staticCacheHeader = [
+      {
+        key: "Cache-Control",
+        value: "public, max-age=31536000, immutable",
+      },
+    ];
     return [
       { source: "/", headers: coopHeader },
       { source: "/login", headers: coopHeader },
       { source: "/register", headers: coopHeader },
+      { source: "/assets/:path*", headers: staticCacheHeader },
+      { source: "/mascot/:path*", headers: staticCacheHeader },
     ];
   },
 };

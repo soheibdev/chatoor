@@ -652,6 +652,8 @@ export default function Makers({
           <img
             src="/assets/makers-bg.jpg"
             alt="Two GDGC Batna builders in black hoodies with code logos, arms crossed, in front of code screens and a trophy"
+            loading="lazy"
+            decoding="async"
             draggable={false}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", userSelect: "none" }}
           />

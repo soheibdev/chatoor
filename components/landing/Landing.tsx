@@ -186,8 +186,9 @@ export default function Landing() {
                 <span style={{ color: "var(--Gt)" }}>Train</span> it.
               </h1>
               <p style={{ margin: 0, maxWidth: 560, fontSize: heroP, lineHeight: 1.55, color: "var(--fg2)", textWrap: "pretty" }}>
-                Weekly Problem Solving, Cybersecurity and AI/ML challenges for GDGC Batna members. Earn points, level up and fight for
-                the <span style={{ color: "var(--Yt)", fontWeight: 700 }}>#1 spot</span>.
+                <strong style={{ color: "var(--fg)" }}>Chatoor</strong> is the developer challenge platform by{" "}
+                <strong style={{ color: "var(--fg)" }}>GDGC University of Batna 2</strong> (Université Batna 2 · جامعة باتنة 2), Algeria. Weekly Problem Solving, Cybersecurity CTF, AI/ML, Dev, Design, and Social Media quests — earn points, level up, and fight for the{" "}
+                <span style={{ color: "var(--Yt)", fontWeight: 700 }}>#1 spot</span>.
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
                 <button
@@ -393,7 +394,7 @@ export default function Landing() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span dir="ltr" style={{ fontFamily: "var(--fm)", fontSize: 14, color: "var(--fg3)" }}>&lt;tracks/&gt;</span>
             <h2 style={{ margin: 0, fontFamily: "var(--fd)", fontWeight: 800, fontSize: h2Fs, letterSpacing: "-.02em", lineHeight: 1.08 }}>
-              Three tracks. One leaderboard.
+              Seven tracks. One leaderboard.
             </h2>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: 18 }}>

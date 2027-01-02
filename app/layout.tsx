@@ -15,9 +15,9 @@ const plexAr = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "600"
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://chatoor.gdgc-univ-batna2.dz"),
-  title: "CHATOOOOOR · GDGC Batna 2",
+  title: "Chatoor · GDGC University of Batna 2",
   description:
-    "CHATOOOOOR is the student challenge and gamification platform by GDGC University of Batna 2.",
+    "Chatoor is the student challenge and gamification platform by GDGC University of Batna 2, Algeria.",
   robots: {
     index: false,
     follow: false,
